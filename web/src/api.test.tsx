@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { defaultRecipe, listSaved, waitForJob } from "./api";
+import { defaultRecipe, listSaved, savedUrl, waitForJob } from "./api";
 import { fakeApi } from "./fake-api";
 
 describe("waitForJob", () => {
@@ -28,4 +28,8 @@ test("an error without a message still says something", async () => {
 
 test("the default recipe is the normal mode in 10x15", () => {
   expect(defaultRecipe).toMatchObject({ mode: "normal", size: "10x15", blur: 14, center: null });
+});
+
+test("a saved photo with any name has its address", () => {
+  expect(savedUrl("Día 1 #%")).toBe("/api/saved/D%C3%ADa%201%20%23%25");
 });

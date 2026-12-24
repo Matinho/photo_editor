@@ -158,6 +158,17 @@ async fn upload_edit_save_and_sheet() {
     let (_, names) = get(&app, "/api/saved").await;
     assert_eq!(names, br#"["Regalo"]"#);
 
+    let save = json!({"result": result, "name": "Día 1 #%"});
+    assert_eq!(post(&app, "/api/saved", save).await.0, StatusCode::OK);
+    let (status, bytes) = get(&app, "/api/saved/D%C3%ADa%201%20%23%25").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(bytes.starts_with(b"\x89PNG"));
+    assert_eq!(get(&app, "/api/saved/nada").await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        get(&app, "/api/saved/..%2Fx").await.0,
+        StatusCode::BAD_REQUEST
+    );
+
     let items = json!({"items": [{"name": "Regalo", "size": "10x15", "copies": 2}]});
     let (status, pdf) = send(
         &app,

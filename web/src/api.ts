@@ -43,6 +43,8 @@ export interface SheetItem {
 
 export const imageUrl = (id: string): string => `/api/images/${id}`;
 
+export const savedUrl = (name: string): string => `/api/saved/${encodeURIComponent(name)}`;
+
 async function request(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init).catch(() => {
     throw new Error("La aplicación está apagada. Arráncala y recarga la página.");
