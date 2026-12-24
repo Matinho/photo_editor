@@ -16,4 +16,4 @@ pub use pdf::write_sheets;
 pub use people::{bounds, drop_loose_blobs, force_background, people_mask};
 pub use pipeline::{run, Context, EditError, Output, Step};
 pub use sheet::{build_sheet, SheetError, SheetItem};
-pub use source::{load, load_rgb, ImageError, PixelData, Source};
+pub use source::{decode_rgb, load, load_rgb, ImageError, PixelData, Source};

@@ -43,6 +43,13 @@ impl SizeCatalog {
         Ok(Self { sizes })
     }
 
+    /// Catalog names, sorted.
+    pub fn names(&self) -> Vec<&str> {
+        let mut names: Vec<_> = self.sizes.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        names
+    }
+
     /// Looks up a catalog name, otherwise parses a custom `AxB` size in cm.
     pub fn resolve(&self, name: &str) -> Result<FrameSize, SizeError> {
         self.sizes
@@ -105,8 +112,6 @@ mod tests {
     #[test]
     fn shipped_catalog_has_the_default_sizes() {
         let c = SizeCatalog::from_toml(include_str!("../../../frame-sizes.toml")).unwrap();
-        let mut names: Vec<_> = c.sizes.keys().map(String::as_str).collect();
-        names.sort_unstable();
-        assert_eq!(names, ["10x15", "13x18", "15x20"]);
+        assert_eq!(c.names(), ["10x15", "13x18", "15x20"]);
     }
 }

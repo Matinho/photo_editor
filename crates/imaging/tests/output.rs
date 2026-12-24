@@ -86,3 +86,23 @@ fn a_frame_larger_than_the_paper_is_refused() {
         .to_string()
         .ends_with("does not fit on a letter sheet"));
 }
+
+#[test]
+fn a_cut_off_jpeg_is_not_a_photo() {
+    let mut bytes = encode_photo(&noisy(), Format::Jpeg, None).unwrap();
+    assert!(photo_editor_imaging::decode_rgb(&bytes).is_ok());
+    // phones append video or other data after the picture
+    let extended = [bytes.as_slice(), &[0xFF, 0xDA, 1, 2, 3]].concat();
+    assert!(photo_editor_imaging::decode_rgb(&extended).is_ok());
+    bytes.truncate(bytes.len() / 2);
+    assert!(photo_editor_imaging::decode_rgb(&bytes).is_err());
+}
+
+fn noisy() -> Output {
+    Output {
+        image: RgbImage::from_fn(300, 200, |x, y| {
+            image::Rgb([x as u8, y as u8, (x * y) as u8])
+        }),
+        ..output(false)
+    }
+}
