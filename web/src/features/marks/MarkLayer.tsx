@@ -1,9 +1,19 @@
 import { type PointerEvent, useState } from "react";
-import type { Photo } from "../../api";
-import { addBox, addPoint, type Marks, type Point, setCenter, type Tool, toPhoto } from "./marks";
+import type { Mode, Photo } from "../../api";
+import {
+  addBox,
+  addPoint,
+  type Marks,
+  type Point,
+  setCenter,
+  type Tool,
+  toPhoto,
+  visible,
+} from "./marks";
 
 interface Props {
   photo: Photo;
+  mode: Mode;
   /** Null draws the marks without taking new ones. */
   tool: Tool | null;
   marks: Marks;
@@ -28,7 +38,7 @@ const box = ([ax, ay]: Point, [bx, by]: Point) => ({
   height: Math.abs(by - ay),
 });
 
-export function MarkLayer({ photo, tool, marks, onChange }: Props) {
+export function MarkLayer({ photo, mode, tool, marks, onChange }: Props) {
   // the box being dragged: where it started and where the pointer is
   const [drag, setDrag] = useState<[Point, Point] | null>(null);
 
@@ -57,6 +67,7 @@ export function MarkLayer({ photo, tool, marks, onChange }: Props) {
 
   return (
     <svg
+      role="img"
       aria-label="Zona de marcas"
       className={`absolute inset-0 size-full ${tool ? "cursor-crosshair touch-none" : ""}`}
       viewBox={`0 0 ${photo.width} ${photo.height}`}
@@ -66,7 +77,7 @@ export function MarkLayer({ photo, tool, marks, onChange }: Props) {
       onPointerUp={up}
       onPointerCancel={() => setDrag(null)}
     >
-      {marks.done.map((mark, index) => {
+      {visible(marks, mode).map((mark, index) => {
         const color = colors[mark.tool];
         const paint = { ...line, stroke: color, fill: color, fillOpacity: 0.2 };
         if (mark.tool === "center")

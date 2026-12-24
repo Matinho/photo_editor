@@ -253,7 +253,7 @@ async fn failures_are_explained_and_the_next_job_still_runs() {
     for (width, part) in [
         (80, "no se pudo completar"),
         (90, "cannot load the model"),
-        (70, "modo entero"),
+        (70, "modo Sin recortar"),
     ] {
         let photo = upload(&app, width, 60).await;
         let job = finished(&app, &photo, json!({})).await;

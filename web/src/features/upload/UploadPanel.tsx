@@ -1,4 +1,4 @@
-import { type ChangeEvent, type DragEvent, useState } from "react";
+import { type ChangeEvent, useState } from "react";
 import { errorText, type Photo, uploadPhoto } from "../../api";
 import { card, failure, hint } from "../../ui";
 
@@ -57,18 +57,12 @@ export function UploadPanel({ upload }: { upload: Upload }) {
   );
 }
 
-export function DropZone({ upload }: { upload: Upload }) {
-  const drop = (event: DragEvent) => {
-    event.preventDefault();
-    void upload.send(event.dataTransfer.files[0]);
-  };
-
+/** Only the picture of where to drop: the editor around it takes the file. */
+export function DropZone() {
   return (
     <section
       aria-label="Zona para soltar la foto"
       className={`${card} flex min-h-80 flex-col items-center justify-center border-2 border-dashed text-center`}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={drop}
     >
       <p className="text-lg">Arrastra una foto acá</p>
       <p className={hint}>o elígela con el botón de la izquierda. JPG o PNG, hasta 60 MB.</p>

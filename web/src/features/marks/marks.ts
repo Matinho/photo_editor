@@ -57,17 +57,25 @@ export const setCenter = (marks: Marks, x: number): Marks => ({
   done: [...marks.done.filter((mark) => mark.tool !== "center"), { tool: "center", x }],
 });
 
-export const undo = (marks: Marks): Marks =>
-  marks.open.length
-    ? { ...marks, open: marks.open.slice(0, -1) }
-    : { ...marks, done: marks.done.slice(0, -1) };
+/** The marks that `mode` uses: the only ones shown, undone and sent. */
+export const visible = (marks: Marks, mode: Mode): Mark[] =>
+  marks.done.filter((mark) => toolsFor(mode).includes(mark.tool));
+
+export const isArea = (tool: Tool | null): tool is AreaTool =>
+  tool !== null && tool !== "people_boxes" && tool !== "center";
+
+export function undo(marks: Marks, mode: Mode = "natural"): Marks {
+  if (marks.open.length) return { ...marks, open: marks.open.slice(0, -1) };
+  const last = visible(marks, mode).at(-1);
+  return { ...marks, done: marks.done.filter((mark) => mark !== last) };
+}
 
 /** The recipe fields for `mode`; marks it does not use are kept but not sent. */
 export function recipeMarks(
   marks: Marks,
   mode: Mode,
 ): Pick<Recipe, "people_boxes" | "background" | "erase" | "front" | "calm" | "center"> {
-  const used = marks.done.filter((mark) => toolsFor(mode).includes(mark.tool));
+  const used = visible(marks, mode);
   const areas = (tool: AreaTool) =>
     used.flatMap((mark) => (mark.tool === tool && "points" in mark ? [mark.points] : []));
   return {

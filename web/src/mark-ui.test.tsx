@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
@@ -88,6 +88,9 @@ test("a mark the mode does not use is hidden and not sent, but kept", async () =
 
   await user.selectOptions(screen.getByLabelText("Modo"), "Sin recortar");
   expect(screen.queryByRole("button", { name: "Persona" })).not.toBeInTheDocument();
+  await user.click(button("Original"));
+  expect(shapes()).toBe(0);
+  expect(button("Deshacer")).toBeDisabled();
   expect((await sent()).people_boxes).toEqual([]);
 
   await user.selectOptions(screen.getByLabelText("Modo"), "Desenfocado");
@@ -107,4 +110,44 @@ test("marking happens on the original, and a new photo starts clean", async () =
   await user.upload(screen.getByLabelText("Foto"), png);
   await screen.findByAltText("Original");
   expect(shapes()).toBe(0);
+});
+
+test("choosing a tool never throws away the area being drawn", async () => {
+  const { user, click, sent } = await start();
+  const triangle = async () => {
+    await click(60, 60);
+    await click(80, 60);
+    await click(70, 90);
+  };
+
+  await user.click(button("Borrar objeto"));
+  await triangle();
+  expect(screen.getByText(/Falta cerrar la zona/)).toBeVisible();
+  await user.click(button("Borrar objeto"));
+  expect(shapes()).toBe(4);
+
+  await user.click(button("No es persona"));
+  expect(screen.queryByText(/Falta cerrar la zona/)).not.toBeInTheDocument();
+  expect((await sent()).erase).toHaveLength(1);
+});
+
+test("a photo dropped over the one being edited replaces it", async () => {
+  const { user, drag } = await start();
+  await user.click(button("Persona"));
+  await drag([10, 10], [50, 40]);
+
+  const handled = !fireEvent.drop(screen.getByAltText("Original"), { dataTransfer: { files: [png] } });
+
+  expect(handled).toBe(true);
+  await screen.findByAltText("Original");
+  await vi.waitFor(() => expect(shapes()).toBe(0));
+});
+
+test("a blur left out of range does not reach a mode without blur", async () => {
+  const { user, sent } = await start();
+  await user.clear(screen.getByLabelText("Desenfoque"));
+  await user.type(screen.getByLabelText("Desenfoque"), "60");
+  await user.selectOptions(screen.getByLabelText("Modo"), "Sin recortar");
+
+  expect((await sent()).blur).toBe(14);
 });

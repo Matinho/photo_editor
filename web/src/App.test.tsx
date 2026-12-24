@@ -82,14 +82,14 @@ test("shows why an edit failed", async () => {
     ...start,
     "POST /api/photos": [{ json: { id: "p1", width: 300, height: 200 } }],
     "POST /api/edits": [{ json: { job: "1" } }],
-    "GET /api/jobs/1": [{ json: { state: "failed", error: "prueba el modo entero" } }],
+    "GET /api/jobs/1": [{ json: { state: "failed", error: "usa el modo Sin recortar" } }],
   });
   render(<App />);
 
   await user.upload(screen.getByLabelText("Foto"), new File(["x"], "a.png", { type: "image/png" }));
   await user.click(await screen.findByRole("button", { name: "Procesar" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("prueba el modo entero");
+  expect(await screen.findByRole("alert")).toHaveTextContent("usa el modo Sin recortar");
 });
 
 test("the sheet needs a chosen photo and offers the PDF", async () => {

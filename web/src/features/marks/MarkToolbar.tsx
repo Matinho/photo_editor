@@ -1,6 +1,15 @@
 import type { Mode } from "../../api";
-import { hint, toggle } from "../../ui";
-import { closeArea, type Marks, noMarks, type Tool, toolsFor, undo } from "./marks";
+import { hint, toggle, warning } from "../../ui";
+import {
+  closeArea,
+  isArea,
+  type Marks,
+  noMarks,
+  type Tool,
+  toolsFor,
+  undo,
+  visible,
+} from "./marks";
 
 interface Props {
   mode: Mode;
@@ -20,7 +29,7 @@ const tools: Record<Tool, [label: string, help: string]> = {
 };
 
 export function MarkToolbar({ mode, tool, marks, onTool, onChange }: Props) {
-  const area = tool && tool !== "people_boxes" && tool !== "center" ? tool : null;
+  const area = isArea(tool) ? tool : null;
   const empty = marks.done.length === 0 && marks.open.length === 0;
 
   return (
@@ -42,6 +51,9 @@ export function MarkToolbar({ mode, tool, marks, onTool, onChange }: Props) {
       <p className={hint}>
         {tool ? tools[tool][1] : "Opcional: elige una herramienta para marcar sobre la foto."}
       </p>
+      {area && marks.open.length > 0 && (
+        <p className={warning}>Falta cerrar la zona: toca Cerrar zona para que se aplique.</p>
+      )}
       <div className="flex flex-wrap gap-1">
         {area && (
           <button
@@ -53,7 +65,12 @@ export function MarkToolbar({ mode, tool, marks, onTool, onChange }: Props) {
             Cerrar zona
           </button>
         )}
-        <button type="button" className={toggle} disabled={empty} onClick={() => onChange(undo(marks))}>
+        <button
+          type="button"
+          className={toggle}
+          disabled={marks.open.length === 0 && visible(marks, mode).length === 0}
+          onClick={() => onChange(undo(marks, mode))}
+        >
           Deshacer
         </button>
         <button type="button" className={toggle} disabled={empty} onClick={() => onChange(noMarks)}>

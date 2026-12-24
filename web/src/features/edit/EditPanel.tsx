@@ -1,14 +1,23 @@
-import { useState } from "react";
+import { type DragEvent, useState } from "react";
 import { defaultRecipe, type Photo, type Recipe } from "../../api";
 import { button, card, failure, warning } from "../../ui";
 import { MarkLayer } from "../marks/MarkLayer";
 import { MarkToolbar } from "../marks/MarkToolbar";
-import { type Marks, noMarks, recipeMarks, type Tool, toolsFor } from "../marks/marks";
+import {
+  closeArea,
+  isArea,
+  type Marks,
+  noMarks,
+  recipeMarks,
+  type Tool,
+  toolsFor,
+} from "../marks/marks";
 import { DropZone, UploadPanel, type useUpload } from "../upload/UploadPanel";
 import { Preview, type View } from "./Preview";
 import { SaveForm } from "./SaveForm";
 import { type Draft, Settings } from "./Settings";
 import { Steps } from "./Steps";
+import { modes } from "./modes";
 import { useEdit } from "./useEdit";
 
 interface Props {
@@ -21,7 +30,8 @@ interface Props {
 const toRecipe = (draft: Draft, marks: Marks): Recipe => ({
   ...defaultRecipe,
   ...draft,
-  blur: Number(draft.blur),
+  // a hidden setting must not be able to refuse the edit
+  blur: modes[draft.mode].blur ? Number(draft.blur) : defaultRecipe.blur,
   ...recipeMarks(marks, draft.mode),
 });
 
@@ -41,13 +51,22 @@ export function EditPanel({ photo, upload, sizes, onSaved }: Props) {
   };
 
   const pick = (next: Tool) => {
-    setChosen(next);
-    setMarks({ ...marks, open: [] });
     setView("original");
+    setChosen(next);
+    if (next === chosen) return;
+    // an area left open is closed for its own tool; under three points it is no area
+    const kept = isArea(chosen) ? closeArea(marks, chosen) : marks;
+    setMarks({ ...kept, open: [] });
+  };
+
+  // on the whole editor: a photo dropped off target must not leave the page
+  const drop = (event: DragEvent) => {
+    event.preventDefault();
+    void upload.send(event.dataTransfer.files[0]);
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" onDragOver={(event) => event.preventDefault()} onDrop={drop}>
       <Steps current={!photo ? 1 : busy ? 3 : result ? 4 : 2} />
       <div className="grid items-start gap-4 md:grid-cols-[18rem_1fr]">
         <div className={card}>
@@ -63,7 +82,7 @@ export function EditPanel({ photo, upload, sizes, onSaved }: Props) {
           )}
         </div>
         {!photo ? (
-          <DropZone upload={upload} />
+          <DropZone />
         ) : (
           <section className={card}>
             {error && (
@@ -82,7 +101,15 @@ export function EditPanel({ photo, upload, sizes, onSaved }: Props) {
               photo={photo}
               result={result}
               onView={setView}
-              overlay={<MarkLayer photo={photo} tool={tool} marks={marks} onChange={setMarks} />}
+              overlay={
+                <MarkLayer
+                  photo={photo}
+                  mode={draft.mode}
+                  tool={tool}
+                  marks={marks}
+                  onChange={setMarks}
+                />
+              }
             />
             {result && <SaveForm key={result.result} result={result.result} onSaved={onSaved} />}
           </section>
