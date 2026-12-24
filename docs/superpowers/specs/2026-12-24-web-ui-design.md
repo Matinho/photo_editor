@@ -39,7 +39,7 @@ Modos, con sus nombres en pantalla:
 | Pantalla | Receta | Qué dice la ayuda | Ajustes que se muestran |
 |---|---|---|---|
 | Desenfocado | `normal` | Recorta, desenfoca el fondo y sale a 300 ppp | desenfoque, luz, bruma, contraluz, nitidez |
-| Natural | `natural` | Fondo suavizado sin tocar a las personas, sin reescalar | desenfoque, solo si el código lo usa en este modo |
+| Natural | `natural` | Fondo suavizado sin tocar a las personas, sin reescalar | desenfoque |
 | Sin recortar | `whole` | La foto entera | ninguno |
 
 ### Marcas
