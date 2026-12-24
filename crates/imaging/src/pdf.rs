@@ -1,6 +1,7 @@
 use miniz_oxide::deflate::compress_to_vec_zlib;
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str};
 use photo_editor_core::{Paper, Placement};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::{PixelData, Source};
 
@@ -57,7 +58,14 @@ pub fn write_sheets(
         Ref::new(last_id)
     };
     let (catalog_id, tree_id, font_id) = (next_ref(), next_ref(), next_ref());
-    pdf.catalog(catalog_id).pages(tree_id);
+    let mut catalog = pdf.catalog(catalog_id);
+    catalog.pages(tree_id);
+    // Prints must come out at physical size, so ask viewers not to fit to page.
+    catalog
+        .insert(Name(b"ViewerPreferences"))
+        .dict()
+        .pair(Name(b"PrintScaling"), Name(b"None"));
+    catalog.finish();
     pdf.type1_font(font_id)
         .base_font(Name(b"Helvetica"))
         .encoding_predefined(Name(b"WinAnsiEncoding"));
@@ -214,7 +222,7 @@ fn cut_marks(page: &[Placement], paper: &Paper) -> Vec<Segment> {
         .collect()
 }
 
-/// `heading: name (x2), other` in WinAnsi, cut short to fit `width_pt`.
+/// `heading: name (x2), other` in WinAnsi, shortening names to fit `width_pt`.
 fn index_line(heading: &str, page: &[Placement], labels: &[String], width_pt: f32) -> Vec<u8> {
     let mut copies: Vec<(usize, usize)> = Vec::new();
     for placement in page {
@@ -223,31 +231,66 @@ fn index_line(heading: &str, page: &[Placement], labels: &[String], width_pt: f3
             None => copies.push((placement.id, 1)),
         }
     }
-    let names: Vec<String> = copies
-        .into_iter()
-        .map(|(id, n)| match n {
-            1 => labels[id].clone(),
-            _ => format!("{} (x{n})", labels[id]),
-        })
-        .collect();
-    let mut line: Vec<u8> = format!("{heading}: {}", names.join(", "))
-        .chars()
-        .map(win_ansi)
-        .collect();
-
-    let advance = |byte: &u8| {
-        let glyph = usize::from(*byte).checked_sub(32);
-        let units = glyph.and_then(|i| HELVETICA.get(i));
-        f32::from(*units.unwrap_or(&WIDEST_ADVANCE)) * INDEX_SIZE_PT / 1000.0
+    let mut names: Vec<Vec<u8>> = copies.iter().map(|&(id, _)| encode(&labels[id])).collect();
+    let heading = encode(heading);
+    let join = |names: &[Vec<u8>]| {
+        let entries: Vec<Vec<u8>> = names
+            .iter()
+            .zip(&copies)
+            .map(|(name, &(_, n))| match n {
+                1 => name.clone(),
+                _ => [name.as_slice(), format!(" (x{n})").as_bytes()].concat(),
+            })
+            .collect();
+        [&heading[..], b": ", &entries.join(&b", "[..])].concat()
     };
-    let width = |text: &[u8]| text.iter().map(advance).sum::<f32>();
-    if width(&line) > width_pt {
-        while !line.is_empty() && width(&line) + width(b"...") > width_pt {
+
+    let full = names.clone();
+    let mut kept: Vec<usize> = full.iter().map(Vec::len).collect();
+    let mut line = join(&names);
+    while text_width(&line) > width_pt {
+        // The widest name that can still get narrower, and its next length.
+        let next = (0..names.len())
+            .filter_map(|i| {
+                let width = text_width(&names[i]);
+                (1..kept[i])
+                    .rev()
+                    .map(|len| (len, [&full[i][..len], b"..."].concat()))
+                    .find(|(_, short)| text_width(short) < width)
+                    .map(|(len, short)| (width, i, len, short))
+            })
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((_, i, len, short)) = next else {
+            break;
+        };
+        kept[i] = len;
+        names[i] = short;
+        line = join(&names);
+    }
+
+    // Last resort, when not even minimal names fit.
+    if text_width(&line) > width_pt {
+        while !line.is_empty() && text_width(&line) + text_width(b"...") > width_pt {
             line.pop();
         }
         line.extend(b"...");
     }
     line
+}
+
+/// Composes accents first, so decomposed file names keep them.
+fn encode(text: &str) -> Vec<u8> {
+    text.nfc().map(win_ansi).collect()
+}
+
+/// Width in points of WinAnsi text set in the index font.
+fn text_width(text: &[u8]) -> f32 {
+    let advance = |byte: &u8| {
+        let glyph = usize::from(*byte).checked_sub(32);
+        let units = glyph.and_then(|i| HELVETICA.get(i));
+        f32::from(*units.unwrap_or(&WIDEST_ADVANCE)) * INDEX_SIZE_PT / 1000.0
+    };
+    text.iter().map(advance).sum()
 }
 
 fn win_ansi(c: char) -> u8 {
@@ -455,6 +498,56 @@ mod tests {
 
         // At 6 pt: "H" 4.33, ":" 1.67, " " 1.67, each "W" 5.66, "..." 5.0.
         assert_eq!(line, [&b"H: "[..], &b"W".repeat(15), b"..."].concat());
+    }
+
+    #[test]
+    fn viewers_are_told_not_to_scale_when_printing() {
+        let pdf = rgb_sheet(&[vec![placement(0, 5.0, 5.0, false)]], "a");
+
+        assert_eq!(count(&pdf, b"/PrintScaling /None"), 1);
+    }
+
+    #[test]
+    fn index_composes_decomposed_accents() {
+        let labels = ["Mama\u{301}".to_string(), "Ton\u{303}o".to_string()];
+        let page = [placement(0, 0.0, 0.0, false), placement(1, 0.0, 0.0, false)];
+
+        let line = index_line("H", &page, &labels, 500.0);
+
+        assert_eq!(line, b"H: Mam\xE1, To\xF1o");
+    }
+
+    #[test]
+    fn long_index_keeps_every_entry_and_count() {
+        let mut labels: Vec<String> = (0..8).map(|i| format!("{i}-{}", "M".repeat(60))).collect();
+        labels.push("Ana".to_string());
+        let mut page: Vec<_> = (0..9).map(|id| placement(id, 0.0, 0.0, false)).collect();
+        page.extend([placement(7, 0.0, 0.0, false), placement(7, 0.0, 0.0, false)]);
+
+        let line = index_line("H", &page, &labels, 400.0);
+
+        assert!(text_width(&line) <= 400.0);
+        let text = String::from_utf8(line).expect("ascii");
+        let entries: Vec<_> = text.trim_start_matches("H: ").split(", ").collect();
+        assert_eq!(entries.len(), 9, "{text}");
+        for (i, entry) in entries[..8].iter().enumerate() {
+            assert!(entry.starts_with(&format!("{i}-M")), "{text}");
+            assert!(entry.contains("..."), "{text}");
+        }
+        assert!(entries[7].ends_with("... (x3)"), "{text}");
+        // Short names are not touched while longer ones can still give way.
+        assert_eq!(entries[8], "Ana");
+    }
+
+    #[test]
+    fn index_too_narrow_for_every_entry_is_still_cut_to_the_width() {
+        let labels = ["Ana".to_string(), "Beto".to_string()];
+        let page = [placement(0, 0.0, 0.0, false), placement(1, 0.0, 0.0, false)];
+
+        let line = index_line("Hoja 1 de 1", &page, &labels, 30.0);
+
+        assert!(text_width(&line) <= 30.0);
+        assert!(line.ends_with(b"..."));
     }
 
     #[test]
