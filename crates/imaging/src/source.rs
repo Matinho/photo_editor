@@ -2,8 +2,11 @@ use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
+use image::error::{LimitError, LimitErrorKind};
 use image::metadata::Orientation;
-use image::{ColorType, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Rgba};
+use image::{
+    ColorType, DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits, RgbImage, Rgba,
+};
 use photo_editor_core::FrameSize;
 use thiserror::Error;
 use zune_jpeg::zune_core::bytestream::ZCursor;
@@ -52,6 +55,26 @@ impl Source {
     }
 }
 
+/// Largest photo accepted for editing: 200 MP phone cameras, with slack.
+pub(crate) const MAX_PIXELS: u64 = 210_000_000;
+
+/// Oriented 8-bit RGB pixels and their profile, for editing.
+pub fn load_rgb(path: &Path) -> Result<(RgbImage, Option<Vec<u8>>), ImageError> {
+    fs::read(path)
+        .map_err(image::ImageError::IoError)
+        .and_then(|bytes| read_pixels(&bytes, MAX_PIXELS))
+        .map(|decoded| {
+            let (width, height) = (decoded.pixels.width(), decoded.pixels.height());
+            let data = flatten_on_white(decoded.pixels);
+            let image = RgbImage::from_raw(width, height, data).expect("three bytes a pixel");
+            (image, decoded.icc)
+        })
+        .map_err(|source| ImageError {
+            path: path.to_path_buf(),
+            source,
+        })
+}
+
 pub fn load(path: &Path) -> Result<Source, ImageError> {
     fs::read(path)
         .map_err(image::ImageError::IoError)
@@ -62,16 +85,34 @@ pub fn load(path: &Path) -> Result<Source, ImageError> {
         })
 }
 
-fn decode(bytes: Vec<u8>) -> Result<Source, image::ImageError> {
-    let reader = ImageReader::new(Cursor::new(&bytes)).with_guessed_format()?;
+struct Decoded {
+    /// Already turned as EXIF says.
+    pixels: DynamicImage,
+    icc: Option<Vec<u8>>,
+    /// The file bytes are an RGB JPEG that needs no turning.
+    reusable_jpeg: bool,
+}
+
+fn read_pixels(bytes: &[u8], max_pixels: u64) -> Result<Decoded, image::ImageError> {
+    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?;
     let is_jpeg = reader.format() == Some(ImageFormat::Jpeg);
+    // the default 512 MB is less than a 200 MP photo needs
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(MAX_PIXELS * 8);
+    reader.limits(limits);
     let mut decoder = reader.into_decoder()?;
+    let (width, height) = decoder.dimensions();
+    if u64::from(width) * u64::from(height) > max_pixels {
+        return Err(image::ImageError::Limits(LimitError::from_kind(
+            LimitErrorKind::DimensionError,
+        )));
+    }
     let orientation = decoder.orientation()?;
     // `image` reports CMYK JPEGs as RGB, so ask the JPEG headers instead.
     // shortcut: CMYK JPEGs are converted without their profile, so colours are
     // approximate; use a colour management step if print accuracy demands it.
     let is_rgb = if is_jpeg {
-        is_rgb_jpeg(&bytes)
+        is_rgb_jpeg(bytes)
     } else {
         matches!(
             decoder.color_type(),
@@ -79,19 +120,28 @@ fn decode(bytes: Vec<u8>) -> Result<Source, image::ImageError> {
         )
     };
     let icc = if is_rgb { decoder.icc_profile()? } else { None };
-    // Decode even when the bytes are kept, so a broken file fails here.
     let mut pixels = DynamicImage::from_decoder(decoder)?;
     pixels.apply_orientation(orientation);
-    let (width_px, height_px) = (pixels.width(), pixels.height());
-    let data = if is_jpeg && is_rgb && orientation == Orientation::NoTransforms {
+    Ok(Decoded {
+        pixels,
+        icc,
+        reusable_jpeg: is_jpeg && is_rgb && orientation == Orientation::NoTransforms,
+    })
+}
+
+fn decode(bytes: Vec<u8>) -> Result<Source, image::ImageError> {
+    // Decoded even when the bytes are kept, so a broken file fails here.
+    let decoded = read_pixels(&bytes, u64::MAX)?;
+    let (width_px, height_px) = (decoded.pixels.width(), decoded.pixels.height());
+    let data = if decoded.reusable_jpeg {
         PixelData::Jpeg(bytes)
     } else {
-        PixelData::Rgb(flatten_on_white(pixels))
+        PixelData::Rgb(flatten_on_white(decoded.pixels))
     };
     Ok(Source {
         width_px,
         height_px,
-        icc,
+        icc: decoded.icc,
         data,
     })
 }
@@ -316,6 +366,64 @@ mod tests {
         assert!(matches(1772, 1181));
         assert!(matches(1181, 1772));
         assert!(!matches(3000, 4000));
+    }
+
+    #[test]
+    fn load_rgb_orients_and_keeps_the_profile() {
+        let exif = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0".to_vec();
+        let dir = TempDir::new().expect("temp dir");
+        let path = dir.path().join("a.jpg");
+        fs::write(&path, jpeg(40, 60, ExtendedColorType::Rgb8, Some(exif))).expect("write");
+
+        let (image, icc) = load_rgb(&path).unwrap();
+
+        assert_eq!(image.dimensions(), (60, 40));
+        assert_eq!(icc.as_deref(), Some(RGB_PROFILE));
+    }
+
+    /// A grey PNG that declares its size but carries no pixels.
+    fn hollow_png(width: u32, height: u32) -> Vec<u8> {
+        let crc = |bytes: &[u8]| {
+            !bytes.iter().fold(!0u32, |crc, &byte| {
+                (0..8).fold(crc ^ u32::from(byte), |c, _| {
+                    (c >> 1) ^ (0xEDB8_8320 & 0u32.wrapping_sub(c & 1))
+                })
+            })
+        };
+        let chunk = |kind: &[u8], body: &[u8]| {
+            let data = [kind, body].concat();
+            let length = (body.len() as u32).to_be_bytes();
+            [&length[..], &data, &crc(&data).to_be_bytes()].concat()
+        };
+        let header = [
+            &width.to_be_bytes()[..],
+            &height.to_be_bytes(),
+            &[8, 0, 0, 0, 0],
+        ]
+        .concat();
+        [
+            b"\x89PNG\r\n\x1a\n".to_vec(),
+            chunk(b"IHDR", &header),
+            chunk(b"IDAT", &[]),
+            chunk(b"IEND", &[]),
+        ]
+        .concat()
+    }
+
+    #[test]
+    fn large_image_is_not_rejected() {
+        let dir = TempDir::new().expect("temp dir");
+        let path = dir.path().join("a.png");
+        let error = |width, height| {
+            fs::write(&path, hollow_png(width, height)).expect("write");
+            load_rgb(&path).unwrap_err().source
+        };
+
+        // 200 MP gets as far as the missing pixels; above 210 MP is refused unread
+        let within = error(16_320, 12_240);
+        assert!(!matches!(within, image::ImageError::Limits(_)), "{within}");
+        let above = error(21_001, 10_000);
+        assert!(matches!(above, image::ImageError::Limits(_)), "{above}");
     }
 
     #[test]

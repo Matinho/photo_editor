@@ -80,7 +80,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-fn catalog(path: Option<&Path>) -> Result<SizeCatalog, String> {
+pub(crate) fn catalog(path: Option<&Path>) -> Result<SizeCatalog, String> {
     let Some(path) = path else {
         return SizeCatalog::from_toml(DEFAULT_SIZES).map_err(|e| e.to_string());
     };
@@ -118,7 +118,7 @@ fn label(path: &str) -> String {
 }
 
 /// Creates `path`, never replacing a file, and leaves nothing behind on failure.
-fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let fail = |e: std::io::Error| format!("{}: {e}", path.display());
     let mut file = OpenOptions::new()
         .write(true)
