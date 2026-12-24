@@ -2,8 +2,8 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use photo_editor_core::{layout, FrameSize, LayoutError, Paper, Print, SizeCatalog};
-use photo_editor_imaging::{load, write_sheets, Source};
+use photo_editor_core::{FrameSize, Paper, SizeCatalog};
+use photo_editor_imaging::{build_sheet, SheetItem};
 
 const DEFAULT_SIZES: &str = include_str!("../../../frame-sizes.toml");
 const MAX_MARGIN_MM: f32 = 50.0;
@@ -39,44 +39,23 @@ pub fn run(args: &Args) -> Result<(), String> {
     let default_size = catalog.resolve(&args.size).map_err(|e| e.to_string())?;
     let paper = Paper::letter(args.margin);
 
-    let mut paths: Vec<&str> = Vec::new();
-    let mut sources: Vec<Source> = Vec::new();
-    let mut prints = Vec::new();
-    for spec in &args.photos {
-        let (path, size, copies) = parse(spec, &catalog);
-        let size = size.unwrap_or(default_size);
-        let id = match paths.iter().position(|p| *p == path) {
-            Some(id) => id,
-            None => {
-                sources.push(load(Path::new(path)).map_err(|e| e.to_string())?);
-                paths.push(path);
-                paths.len() - 1
+    let items: Vec<SheetItem> = args
+        .photos
+        .iter()
+        .map(|spec| {
+            let (path, size, copies) = parse(spec, &catalog);
+            SheetItem {
+                path: PathBuf::from(path),
+                size: size.unwrap_or(default_size),
+                copies,
+                label: label(path),
             }
-        };
-        let source = &sources[id];
-        if !source.matches(size) {
-            return Err(format!(
-                "{path}: ratio of {}x{} px does not match {}x{} cm",
-                source.width_px,
-                source.height_px,
-                size.width_mm / 10.0,
-                size.height_mm / 10.0
-            ));
-        }
-        let print = Print {
-            id,
-            size,
-            landscape: source.is_landscape(),
-        };
-        prints.extend((0..copies).map(|_| print));
-    }
+        })
+        .collect();
 
-    let pages = layout(&prints, &paper).map_err(|LayoutError::DoesNotFit { id }| {
-        format!("{}: does not fit on a letter sheet", paths[id])
-    })?;
-    let labels: Vec<String> = paths.iter().map(|path| label(path)).collect();
-    write_new(&args.out, &write_sheets(&pages, &sources, &labels, &paper))?;
-    println!("{}: {} sheet(s)", args.out.display(), pages.len());
+    let (pdf, sheets) = build_sheet(&items, &paper).map_err(|e| e.to_string())?;
+    write_new(&args.out, &pdf)?;
+    println!("{}: {sheets} sheet(s)", args.out.display());
     Ok(())
 }
 

@@ -463,6 +463,7 @@ dependencies = [
  "miniz_oxide 0.9.1",
  "pdf-writer",
  "photo_editor_core",
+ "png",
  "tempfile",
  "thiserror",
  "unicode-normalization",

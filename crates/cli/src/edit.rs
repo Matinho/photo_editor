@@ -1,21 +1,12 @@
-use std::borrow::Cow;
-use std::cell::OnceCell;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use image::codecs::jpeg::{JpegEncoder, PixelDensity};
-use image::{GrayImage, ImageEncoder, RgbImage};
-use photo_editor_core::{Inpainter, Mode, Polygon, PortError, Recipe, Rect, RgbView, Segmenter};
-use photo_editor_imaging::{load_rgb, Output};
-use photo_editor_models::{BirefNet, Lama, Runtime};
+use photo_editor_core::{Mode, Polygon, Recipe, Rect};
+use photo_editor_imaging::{encode_mask, encode_photo, load_rgb, Format, Output};
+use photo_editor_models::lazy_models;
 
 use crate::sheet::{catalog, write_new};
-
-const CUTOUT_MODEL: &str = "birefnet-portrait.onnx";
-const FILL_MODEL: &str = "lama_fp32.onnx";
-const JPEG_QUALITY: u8 = 95;
-const INCHES_PER_METRE: f32 = 39.3701;
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -88,19 +79,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
 
     let (image, icc) = load_rgb(&args.input).map_err(|e| e.to_string())?;
-    let models = Models {
-        dir: args.models.as_deref(),
-        library: args.runtime.as_deref(),
-        runtime: OnceCell::new(),
-    };
-    let edited = photo_editor_imaging::run(
-        image,
-        &recipe,
-        frame,
-        &mut Cutout(&models, None),
-        &mut Fill(&models, None),
-    )
-    .map_err(|e| e.to_string())?;
+    let (mut segmenter, mut inpainter) = lazy_models(args.models.clone(), args.runtime.clone());
+    let edited = photo_editor_imaging::run(image, &recipe, frame, &mut segmenter, &mut inpainter)
+        .map_err(|e| e.to_string())?;
 
     write_pair(&args.output, &mask_path, &edited, png, icc)?;
     if edited.cuts_people {
@@ -177,65 +158,6 @@ fn parse_polygon(text: &str) -> Result<Polygon, String> {
     Ok(Polygon(values.chunks(2).map(|p| (p[0], p[1])).collect()))
 }
 
-/// The runtime and the models, loaded only when an effect first needs them.
-struct Models<'a> {
-    dir: Option<&'a Path>,
-    library: Option<&'a Path>,
-    runtime: OnceCell<Runtime>,
-}
-
-impl Models<'_> {
-    fn runtime_and_file(&self, name: &str) -> Result<(&Runtime, PathBuf), PortError> {
-        let unset = |what: &str| PortError(format!("this edit needs a model: set {what}"));
-        let dir = self
-            .dir
-            .ok_or_else(|| unset("--models or PHOTO_EDITOR_MODELS to the model folder"))?;
-        let runtime = match self.runtime.get() {
-            Some(runtime) => runtime,
-            None => {
-                let library = self
-                    .library
-                    .ok_or_else(|| unset("--runtime or ORT_DYLIB_PATH to ONNX Runtime"))?;
-                let loaded = Runtime::load(library).map_err(|e| PortError(e.to_string()))?;
-                self.runtime.get_or_init(|| loaded)
-            }
-        };
-        Ok((runtime, dir.join(name)))
-    }
-}
-
-struct Cutout<'a>(&'a Models<'a>, Option<BirefNet>);
-
-impl Segmenter for Cutout<'_> {
-    fn segment(&mut self, image: &RgbView) -> Result<Vec<u8>, PortError> {
-        let model = match &mut self.1 {
-            Some(model) => model,
-            empty => {
-                let (runtime, file) = self.0.runtime_and_file(CUTOUT_MODEL)?;
-                let model = BirefNet::open(runtime, &file).map_err(|e| PortError(e.to_string()))?;
-                empty.insert(model)
-            }
-        };
-        model.segment(image)
-    }
-}
-
-struct Fill<'a>(&'a Models<'a>, Option<Lama>);
-
-impl Inpainter for Fill<'_> {
-    fn fill(&mut self, image: &RgbView, hole: &[u8]) -> Result<Vec<u8>, PortError> {
-        let model = match &mut self.1 {
-            Some(model) => model,
-            empty => {
-                let (runtime, file) = self.0.runtime_and_file(FILL_MODEL)?;
-                let model = Lama::open(runtime, &file).map_err(|e| PortError(e.to_string()))?;
-                empty.insert(model)
-            }
-        };
-        model.fill(image, hole)
-    }
-}
-
 fn is_png(path: &Path) -> Result<bool, String> {
     let extension = path.extension().unwrap_or_default().to_ascii_lowercase();
     match extension.to_str() {
@@ -280,32 +202,10 @@ fn write_pair(
     png: bool,
     icc: Option<Vec<u8>>,
 ) -> Result<(), String> {
-    let photo = if png {
-        png_bytes(
-            &edited.image,
-            png::ColorType::Rgb,
-            edited.image.dimensions(),
-            edited.dpi,
-            icc,
-        )
-    } else {
-        jpeg_bytes(&edited.image, edited.dpi, icc)
-    }
-    .map_err(|e| format!("{}: {e}", output.display()))?;
-    let mask = edited
-        .mask
-        .as_ref()
-        .map(|mask: &GrayImage| {
-            png_bytes(
-                mask,
-                png::ColorType::Grayscale,
-                mask.dimensions(),
-                edited.dpi,
-                None,
-            )
-        })
-        .transpose()
-        .map_err(|e| format!("{}: {e}", mask_path.display()))?;
+    let format = if png { Format::Png } else { Format::Jpeg };
+    let photo =
+        encode_photo(edited, format, icc).map_err(|e| format!("{}: {e}", output.display()))?;
+    let mask = encode_mask(edited).map_err(|e| format!("{}: {e}", mask_path.display()))?;
 
     write_new(output, &photo)?;
     let Some(mask) = mask else {
@@ -317,49 +217,10 @@ fn write_pair(
     })
 }
 
-fn jpeg_bytes(image: &RgbImage, dpi: f32, icc: Option<Vec<u8>>) -> Result<Vec<u8>, String> {
-    let mut bytes = Vec::new();
-    // This encoder samples every channel 1x1 (4:4:4).
-    let mut encoder = JpegEncoder::new_with_quality(&mut bytes, JPEG_QUALITY);
-    // JFIF stores whole dots per inch.
-    encoder.set_pixel_density(PixelDensity::dpi(dpi.round() as u16));
-    if let Some(icc) = icc {
-        encoder.set_icc_profile(icc).map_err(|e| e.to_string())?;
-    }
-    encoder.encode_image(image).map_err(|e| e.to_string())?;
-    Ok(bytes)
-}
-
-/// The `png` crate directly: `image` cannot write the resolution.
-fn png_bytes(
-    pixels: &[u8],
-    color: png::ColorType,
-    (width, height): (u32, u32),
-    dpi: f32,
-    icc: Option<Vec<u8>>,
-) -> Result<Vec<u8>, String> {
-    let mut info = png::Info::with_size(width, height);
-    info.color_type = color;
-    info.icc_profile = icc.map(Cow::Owned);
-    let per_metre = (dpi * INCHES_PER_METRE).round() as u32;
-    info.pixel_dims = Some(png::PixelDimensions {
-        xppu: per_metre,
-        yppu: per_metre,
-        unit: png::Unit::Meter,
-    });
-    let write = || -> Result<Vec<u8>, png::EncodingError> {
-        let mut bytes = Vec::new();
-        let mut writer = png::Encoder::with_info(&mut bytes, info)?.write_header()?;
-        writer.write_image_data(pixels)?;
-        writer.finish()?;
-        Ok(bytes)
-    };
-    write().map_err(|e| e.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::{GrayImage, RgbImage};
 
     #[test]
     fn a_mask_that_cannot_be_written_leaves_no_photo() {
