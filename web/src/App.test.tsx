@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { fakeApi } from "./fake-api";
 
@@ -8,6 +8,10 @@ const start = {
   "GET /api/sizes": [{ json: ["10x15", "13x18"] }],
   "GET /api/saved": [{ json: [] }],
 };
+
+beforeEach(() => {
+  location.hash = "";
+});
 
 test("uploads a photo, edits it with the chosen settings and saves it", async () => {
   const user = userEvent.setup();
@@ -23,11 +27,10 @@ test("uploads a photo, edits it with the chosen settings and saves it", async ()
 
   await user.upload(screen.getByLabelText("Foto"), new File(["x"], "a.jpg", { type: "image/jpeg" }));
   await user.selectOptions(await screen.findByLabelText("Tamaño"), "13x18");
+  await user.click(screen.getByLabelText("Luz"));
   await user.selectOptions(screen.getByLabelText("Modo"), "natural");
   await user.clear(screen.getByLabelText("Desenfoque"));
   await user.type(screen.getByLabelText("Desenfoque"), "4");
-  await user.click(screen.getByLabelText("Luz"));
-  await user.type(screen.getByLabelText("Centro horizontal (px)"), "150");
   await user.click(screen.getByRole("button", { name: "Procesar" }));
 
   expect(await screen.findByAltText("Resultado")).toHaveAttribute("src", "/api/images/r1");
@@ -41,16 +44,22 @@ test("uploads a photo, edits it with the chosen settings and saves it", async ()
       haze: false,
       glare: false,
       detail: false,
-      center: 150,
+      center: null,
+      people_boxes: [],
+      background: [],
+      erase: [],
+      front: [],
+      calm: [],
     },
   });
   expect(screen.getByRole("alert")).toHaveTextContent("corta parte de las personas");
 
-  await user.click(screen.getByLabelText("Ver recorte de personas"));
+  await user.click(screen.getByRole("button", { name: "Recorte" }));
   expect(screen.getByAltText("Recorte de personas")).toHaveAttribute("src", "/api/images/m1");
 
+  await user.clear(screen.getByLabelText("Nombre"));
   await user.type(screen.getByLabelText("Nombre"), "Regalo");
-  await user.click(screen.getByRole("button", { name: "Guardar" }));
+  await user.click(screen.getByRole("button", { name: "Guardar en Mis fotos" }));
 
   expect(await screen.findByLabelText("Copias de Regalo")).toBeInTheDocument();
 });
@@ -74,14 +83,14 @@ test("shows why an edit failed", async () => {
     ...start,
     "POST /api/photos": [{ json: { id: "p1", width: 300, height: 200 } }],
     "POST /api/edits": [{ json: { job: "1" } }],
-    "GET /api/jobs/1": [{ json: { state: "failed", error: "prueba el modo entero" } }],
+    "GET /api/jobs/1": [{ json: { state: "failed", error: "usa el modo Sin recortar" } }],
   });
   render(<App />);
 
   await user.upload(screen.getByLabelText("Foto"), new File(["x"], "a.png", { type: "image/png" }));
   await user.click(await screen.findByRole("button", { name: "Procesar" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("prueba el modo entero");
+  expect(await screen.findByRole("alert")).toHaveTextContent("usa el modo Sin recortar");
 });
 
 test("the sheet needs a chosen photo and offers the PDF", async () => {
@@ -92,6 +101,7 @@ test("the sheet needs a chosen photo and offers the PDF", async () => {
     "POST /api/sheets": [{ json: {} }],
   });
   URL.createObjectURL = () => "blob:sheet";
+  location.hash = "#imprimir";
   render(<App />);
 
   const make = screen.getByRole("button", { name: "Crear hoja PDF" });
@@ -144,6 +154,7 @@ test("a PDF made with other copies or size is no longer offered", async () => {
   const revoked: string[] = [];
   URL.createObjectURL = () => "blob:sheet";
   URL.revokeObjectURL = (url) => void revoked.push(url);
+  location.hash = "#imprimir";
   render(<App />);
   const copies = await screen.findByLabelText("Copias de Juan");
   const make = screen.getByRole("button", { name: "Crear hoja PDF" });

@@ -72,6 +72,7 @@ pub fn router(app: App, web: Option<PathBuf>) -> Router {
         .route("/api/jobs/{id}", get(job))
         .route("/api/images/{id}", get(image))
         .route("/api/saved", get(saved).post(save))
+        .route("/api/saved/{name}", get(saved_photo))
         .route("/api/sheets", post(sheet))
         .route("/api/sizes", get(sizes))
         .with_state(app);
@@ -173,12 +174,21 @@ async fn job(State(app): State<App>, Path(id): Path<String>) -> Result<Response,
 }
 
 async fn image(State(app): State<App>, Path(id): Path<String>) -> Result<Response, Failure> {
-    let path = app.store.path(&id)?;
-    let kind = if path.extension().is_some_and(|e| e == "png") {
-        "image/png"
-    } else {
-        "image/jpeg"
-    };
+    send_file(app.store.path(&id)?).await
+}
+
+async fn saved_photo(
+    State(app): State<App>,
+    Path(name): Path<String>,
+) -> Result<Response, Failure> {
+    send_file(app.store.saved_path(&name)?).await
+}
+
+async fn send_file(path: PathBuf) -> Result<Response, Failure> {
+    let png = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    let kind = if png { "image/png" } else { "image/jpeg" };
     let bytes = blocking(move || std::fs::read(path).map_err(|e| Failure::internal(e.kind())));
     Ok(([(header::CONTENT_TYPE, kind)], bytes.await?).into_response())
 }

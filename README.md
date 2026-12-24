@@ -87,7 +87,12 @@ Las fotos guardadas quedan en `data/Listas`. Para usar otra carpeta, definir
 `PHOTOS_DIR` antes de `docker compose up` (se crean `Listas` y `.work` adentro).
 
 Con los modelos, cada foto tarda de 20 a 60 s y la aplicación usa hasta unos 7 GB
-de memoria. Marcar personas o zonas con el mouse todavía no está en la pantalla.
+de memoria.
+
+La pantalla tiene cuatro secciones: **Editar** (subir, ajustar, marcar sobre la
+foto, procesar y guardar en Mis fotos o una copia en la carpeta que elijas;
+el nombre viene sugerido), **Mis fotos**, **Imprimir** (copias y hoja PDF) y
+**Ayuda**, que explica cada modo y marca, y el uso por comando y por API.
 
 Desarrollo de la pantalla: `pnpm install`, `pnpm test` y `pnpm dev` dentro de `web/`.
 La prueba de punta a punta (`pnpm e2e`) necesita la aplicación levantada y guarda

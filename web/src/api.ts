@@ -1,5 +1,15 @@
 export type Mode = "normal" | "natural" | "whole";
 
+/** Pixel coordinates in the original photo. */
+export type Point = readonly [number, number];
+
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 export interface Recipe {
   mode: Mode;
   size: string;
@@ -9,6 +19,11 @@ export interface Recipe {
   glare: boolean;
   detail: boolean;
   center: number | null;
+  people_boxes: Box[];
+  background: Point[][];
+  erase: Point[][];
+  front: Point[][];
+  calm: Point[][];
 }
 
 export const defaultRecipe: Recipe = {
@@ -20,6 +35,11 @@ export const defaultRecipe: Recipe = {
   glare: false,
   detail: false,
   center: null,
+  people_boxes: [],
+  background: [],
+  erase: [],
+  front: [],
+  calm: [],
 };
 
 export interface Photo {
@@ -27,6 +47,9 @@ export interface Photo {
   width: number;
   height: number;
 }
+
+/** An uploaded photo and the file name it came with. */
+export type LoadedPhoto = Photo & { file: string };
 
 export type Job =
   | { state: "queued" | "running" }
@@ -43,13 +66,21 @@ export interface SheetItem {
 
 export const imageUrl = (id: string): string => `/api/images/${id}`;
 
+export const savedUrl = (name: string): string => `/api/saved/${encodeURIComponent(name)}`;
+
+/** Refusals that the server answers without a message of its own. */
+const plain: Record<number, string> = {
+  413: "La foto pesa más de 60 MB",
+  422: "La aplicación no entendió el pedido",
+};
+
 async function request(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init).catch(() => {
     throw new Error("La aplicación está apagada. Arráncala y recarga la página.");
   });
   if (response.ok) return response;
   const body = (await response.json().catch(() => ({}))) as { error?: string };
-  throw new Error(body.error ?? `No se pudo completar (${response.status})`);
+  throw new Error(body.error ?? plain[response.status] ?? `No se pudo completar (${response.status})`);
 }
 
 const json = async <T>(url: string, init?: RequestInit): Promise<T> =>

@@ -100,7 +100,8 @@ fn edit(
 fn message(error: EditError) -> String {
     match error {
         EditError::NoPeople => {
-            "no se encontraron personas en la foto; prueba el modo entero".to_owned()
+            "no se encontraron personas en la foto; márcalas con Persona o usa el modo Sin recortar"
+                .to_owned()
         }
         EditError::Recipe(e) => format!("opciones no válidas: {e}"),
         EditError::Size => "con esa foto y ese tamaño no queda nada para imprimir".to_owned(),

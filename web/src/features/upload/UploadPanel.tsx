@@ -1,20 +1,25 @@
 import { type ChangeEvent, useState } from "react";
-import { errorText, type Photo, uploadPhoto } from "../../api";
-import { card, failure } from "../../ui";
+import { errorText, type LoadedPhoto, uploadPhoto } from "../../api";
+import { card, failure, hint } from "../../ui";
 
-export function UploadPanel({ onPhoto }: { onPhoto: (photo: Photo | null) => void }) {
+const accepted = ["image/jpeg", "image/png"];
+
+export function useUpload(onPhoto: (photo: LoadedPhoto | null) => void) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const upload = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const send = async (file: File | undefined) => {
+    if (!file || busy) return;
     setError("");
+    if (!accepted.includes(file.type)) {
+      setError("solo se aceptan fotos JPG o PNG");
+      return;
+    }
     setBusy(true);
     // the old photo must not be edited or saved under the new one's name
     onPhoto(null);
     try {
-      onPhoto(await uploadPhoto(file));
+      onPhoto({ ...(await uploadPhoto(file)), file: file.name });
     } catch (problem) {
       setError(errorText(problem));
     } finally {
@@ -22,19 +27,45 @@ export function UploadPanel({ onPhoto }: { onPhoto: (photo: Photo | null) => voi
     }
   };
 
+  return { busy, error, send };
+}
+
+type Upload = ReturnType<typeof useUpload>;
+
+export function UploadPanel({ upload }: { upload: Upload }) {
+  const choose = (event: ChangeEvent<HTMLInputElement>) => void upload.send(event.target.files?.[0]);
+
   return (
-    <section className={card}>
-      <h2 className="text-lg font-semibold">1. Elegir la foto</h2>
-      <label className="flex items-center gap-2">
+    <div className="space-y-2">
+      <label className="block space-y-1 font-semibold">
         Foto
-        <input type="file" accept="image/jpeg,image/png" disabled={busy} onChange={upload} />
+        <input
+          className="block w-full text-sm font-normal file:mr-2 file:rounded file:border-0 file:bg-stone-800 file:px-4 file:py-2 file:text-white"
+          type="file"
+          accept={accepted.join()}
+          disabled={upload.busy}
+          onChange={choose}
+        />
       </label>
-      {busy && <p role="status">Subiendo...</p>}
-      {error && (
+      {upload.busy && <p role="status">Subiendo...</p>}
+      {upload.error && (
         <p role="alert" className={failure}>
-          {error}
+          {upload.error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Only the picture of where to drop: the editor around it takes the file. */
+export function DropZone() {
+  return (
+    <section
+      aria-label="Zona para soltar la foto"
+      className={`${card} flex min-h-80 flex-col items-center justify-center border-2 border-dashed text-center`}
+    >
+      <p className="text-lg">Arrastra una foto acá</p>
+      <p className={hint}>o elígela con el botón de la izquierda. JPG o PNG, hasta 60 MB.</p>
     </section>
   );
 }
