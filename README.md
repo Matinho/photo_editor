@@ -90,7 +90,8 @@ Con los modelos, cada foto tarda de 20 a 60 s y la aplicación usa hasta unos 7 
 de memoria.
 
 La pantalla tiene cuatro secciones: **Editar** (subir, ajustar, marcar sobre la
-foto, procesar y guardar), **Mis fotos**, **Imprimir** (copias y hoja PDF) y
+foto, procesar y guardar en Mis fotos o una copia en la carpeta que elijas;
+el nombre viene sugerido), **Mis fotos**, **Imprimir** (copias y hoja PDF) y
 **Ayuda**, que explica cada modo y marca, y el uso por comando y por API.
 
 Desarrollo de la pantalla: `pnpm install`, `pnpm test` y `pnpm dev` dentro de `web/`.

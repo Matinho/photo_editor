@@ -6,7 +6,7 @@ const steps = [
   "Sube una foto JPG o PNG: con el botón o arrastrándola a la pantalla.",
   "Elige el portarretratos, el modo y los ajustes. Si hace falta, marca zonas sobre la foto.",
   "Toca Procesar y compara el resultado con el original.",
-  "Ponle un nombre, toca Guardar y en Imprimir arma la hoja PDF.",
+  "Revisa el nombre sugerido. Guarda en Mis fotos para imprimirla, o guarda una copia en la carpeta que elijas.",
 ];
 
 const marks = [

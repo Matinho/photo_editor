@@ -81,11 +81,12 @@ test("pressing Guardar twice saves once", async () => {
   render(<App />);
   await user.upload(screen.getByLabelText("Foto"), png);
   await user.click(await screen.findByRole("button", { name: "Procesar" }));
-  await user.type(await screen.findByLabelText("Nombre"), "Regalo");
+  await user.clear(await screen.findByLabelText("Nombre"));
+  await user.type(screen.getByLabelText("Nombre"), "Regalo");
 
-  await user.dblClick(screen.getByRole("button", { name: "Guardar" }));
+  await user.dblClick(screen.getByRole("button", { name: "Guardar en Mis fotos" }));
 
-  expect(await screen.findByRole("status")).toHaveTextContent("Guardada en Listas");
+  expect(await screen.findByRole("status")).toHaveTextContent("Guardada en Mis fotos");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   expect(calls.filter((c) => c.url === "/api/saved" && c.method === "POST")).toHaveLength(1);
 });

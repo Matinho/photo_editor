@@ -1,10 +1,10 @@
 import { type ChangeEvent, useState } from "react";
-import { errorText, type Photo, uploadPhoto } from "../../api";
+import { errorText, type LoadedPhoto, uploadPhoto } from "../../api";
 import { card, failure, hint } from "../../ui";
 
 const accepted = ["image/jpeg", "image/png"];
 
-export function useUpload(onPhoto: (photo: Photo | null) => void) {
+export function useUpload(onPhoto: (photo: LoadedPhoto | null) => void) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -19,7 +19,7 @@ export function useUpload(onPhoto: (photo: Photo | null) => void) {
     // the old photo must not be edited or saved under the new one's name
     onPhoto(null);
     try {
-      onPhoto(await uploadPhoto(file));
+      onPhoto({ ...(await uploadPhoto(file)), file: file.name });
     } catch (problem) {
       setError(errorText(problem));
     } finally {

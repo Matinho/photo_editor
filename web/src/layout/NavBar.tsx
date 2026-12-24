@@ -1,8 +1,19 @@
 import type { Section } from "./useSection";
 
-export function NavBar({ section, saved }: { section: Section; saved: number }) {
+/** What the editor is up to, as the menu tells it. */
+export type Editing = "busy" | "done" | null;
+
+const told = { busy: " (procesando...)", done: " (listo)" };
+
+interface Props {
+  section: Section;
+  saved: number;
+  editing: Editing;
+}
+
+export function NavBar({ section, saved, editing }: Props) {
   const links: [Section, string][] = [
-    ["editar", "Editar"],
+    ["editar", `Editar${editing ? told[editing] : ""}`],
     ["fotos", `Mis fotos (${saved})`],
     ["imprimir", "Imprimir"],
     ["ayuda", "Ayuda"],

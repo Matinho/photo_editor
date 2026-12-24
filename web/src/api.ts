@@ -48,6 +48,9 @@ export interface Photo {
   height: number;
 }
 
+/** An uploaded photo and the file name it came with. */
+export type LoadedPhoto = Photo & { file: string };
+
 export type Job =
   | { state: "queued" | "running" }
   | { state: "done"; result: string; mask: string | null; cutsPeople: boolean }

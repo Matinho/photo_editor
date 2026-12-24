@@ -57,8 +57,9 @@ test("uploads a photo, edits it with the chosen settings and saves it", async ()
   await user.click(screen.getByRole("button", { name: "Recorte" }));
   expect(screen.getByAltText("Recorte de personas")).toHaveAttribute("src", "/api/images/m1");
 
+  await user.clear(screen.getByLabelText("Nombre"));
   await user.type(screen.getByLabelText("Nombre"), "Regalo");
-  await user.click(screen.getByRole("button", { name: "Guardar" }));
+  await user.click(screen.getByRole("button", { name: "Guardar en Mis fotos" }));
 
   expect(await screen.findByLabelText("Copias de Regalo")).toBeInTheDocument();
 });
