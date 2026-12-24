@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { defaultRecipe, type Photo, type Recipe } from "../../api";
 import { button, card, failure, warning } from "../../ui";
+import { MarkLayer } from "../marks/MarkLayer";
+import { MarkToolbar } from "../marks/MarkToolbar";
+import { type Marks, noMarks, recipeMarks, type Tool, toolsFor } from "../marks/marks";
 import { DropZone, UploadPanel, type useUpload } from "../upload/UploadPanel";
 import { Preview, type View } from "./Preview";
 import { SaveForm } from "./SaveForm";
@@ -15,10 +18,11 @@ interface Props {
   onSaved: () => void;
 }
 
-const toRecipe = (draft: Draft): Recipe => ({
+const toRecipe = (draft: Draft, marks: Marks): Recipe => ({
   ...defaultRecipe,
   ...draft,
   blur: Number(draft.blur),
+  ...recipeMarks(marks, draft.mode),
 });
 
 const { center: _, ...initial } = defaultRecipe;
@@ -26,11 +30,20 @@ const { center: _, ...initial } = defaultRecipe;
 export function EditPanel({ photo, upload, sizes, onSaved }: Props) {
   const [draft, setDraft] = useState<Draft>({ ...initial, blur: String(initial.blur) });
   const [view, setView] = useState<View>("resultado");
+  const [marks, setMarks] = useState(noMarks);
+  const [chosen, setChosen] = useState<Tool | null>(null);
+  const tool = chosen && toolsFor(draft.mode).includes(chosen) ? chosen : null;
   const { result, busy, error, process } = useEdit(photo?.id ?? null);
 
   const run = () => {
     setView("resultado");
-    void process(toRecipe(draft));
+    void process(toRecipe(draft, marks));
+  };
+
+  const pick = (next: Tool) => {
+    setChosen(next);
+    setMarks({ ...marks, open: [] });
+    setView("original");
   };
 
   return (
@@ -63,7 +76,14 @@ export function EditPanel({ photo, upload, sizes, onSaved }: Props) {
                 El recorte corta parte de las personas: marca otro centro o usa el modo Sin recortar.
               </p>
             )}
-            <Preview view={view} photo={photo} result={result} onView={setView} />
+            <MarkToolbar mode={draft.mode} tool={tool} marks={marks} onTool={pick} onChange={setMarks} />
+            <Preview
+              view={view}
+              photo={photo}
+              result={result}
+              onView={setView}
+              overlay={<MarkLayer photo={photo} tool={tool} marks={marks} onChange={setMarks} />}
+            />
             {result && <SaveForm key={result.result} result={result.result} onSaved={onSaved} />}
           </section>
         )}
