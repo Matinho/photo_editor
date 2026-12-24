@@ -1,0 +1,18 @@
+[package]
+name = "photo_editor_cli"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "photo-editor"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+photo_editor_core = { version = "0.1.0", path = "../core" }
+photo_editor_imaging = { version = "0.1.0", path = "../imaging" }
+
+[dev-dependencies]
+assert_cmd = "2.2.2"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+tempfile = "3.27.0"
