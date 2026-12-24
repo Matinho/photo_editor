@@ -70,3 +70,26 @@ Hacen falta [ONNX Runtime](https://github.com/microsoft/onnxruntime/releases) 1.
 
 - Imprimir al **100 % / tamaño real**, sin "ajustar a página".
 - Probar primero con la primera hoja y medir una foto con una regla antes de imprimir el resto.
+
+## La aplicación web (Docker)
+
+1. Copiar `birefnet-portrait.onnx` y `lama_fp32.onnx` en la carpeta `models/`.
+2. Levantarla:
+
+   ```powershell
+   docker compose up -d --build
+   ```
+
+3. Abrir http://localhost:8000. Solo responde a esta PC.
+4. Detenerla con `docker compose down`.
+
+Las fotos guardadas quedan en `data/Listas`. Para usar otra carpeta, definir
+`PHOTOS_DIR` antes de `docker compose up` (se crean `Listas` y `.work` adentro).
+
+Con los modelos, cada foto tarda de 20 a 60 s y la aplicación usa hasta unos 7 GB
+de memoria. Marcar personas o zonas con el mouse todavía no está en la pantalla.
+
+Desarrollo de la pantalla: `pnpm install`, `pnpm test` y `pnpm dev` dentro de `web/`.
+La prueba de punta a punta (`pnpm e2e`) necesita la aplicación levantada y guarda
+una foto sintética en la carpeta de datos.
+
