@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorText, listSaved, listSizes, type Photo } from "./api";
 import { EditPanel } from "./features/edit/EditPanel";
+import { GalleryPage } from "./features/gallery/GalleryPage";
 import { HelpPage } from "./features/help/HelpPage";
 import { SheetPanel } from "./features/sheet/SheetPanel";
 import { UploadPanel } from "./features/upload/UploadPanel";
@@ -43,6 +44,9 @@ export function App() {
         <div hidden={section !== "editar"} className="space-y-4">
           <UploadPanel onPhoto={setPhoto} />
           {photo && <EditPanel key={photo.id} photo={photo} sizes={sizes} onSaved={reload} />}
+        </div>
+        <div hidden={section !== "fotos"}>
+          <GalleryPage names={saved} />
         </div>
         <div hidden={section !== "imprimir"}>
           <SheetPanel names={saved} sizes={sizes} />

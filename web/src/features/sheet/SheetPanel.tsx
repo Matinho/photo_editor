@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { errorText, makeSheet } from "../../api";
+import { errorText, makeSheet, savedUrl } from "../../api";
 import { button, card, failure, field } from "../../ui";
 
 export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] }) {
@@ -31,7 +31,11 @@ export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] 
 
   return (
     <section className={card}>
-      <h2 className="text-lg font-semibold">3. Hoja para imprimir</h2>
+      <h2 className="text-lg font-semibold">Hoja para imprimir</h2>
+      <p className="text-stone-600">
+        Elige cuántas copias quieres de cada foto y crea el PDF. Imprímelo a tamaño real (100 %), sin
+        ajustar a la página.
+      </p>
       {names.length === 0 && <p>Todavía no hay fotos guardadas.</p>}
       <label className="flex items-center gap-2">
         Tamaño en la hoja
@@ -49,10 +53,11 @@ export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] 
           ))}
         </select>
       </label>
-      <ul className="space-y-1">
+      <ul className="space-y-2">
         {names.map((name) => (
           <li key={name}>
             <label className="flex items-center gap-2">
+              <img className="size-12 rounded object-cover" src={savedUrl(name)} alt="" loading="lazy" />
               <input
                 className={`${field} w-20`}
                 type="number"
@@ -79,8 +84,7 @@ export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] 
         <p>
           <a className="underline" href={pdf} download="hojas.pdf">
             Descargar PDF
-          </a>{" "}
-          - imprime a tamaño real (100 %).
+          </a>
         </p>
       )}
       {error && (
