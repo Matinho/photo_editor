@@ -26,8 +26,9 @@ mod tests {
         let mut cutout = BirefNet::open(&runtime, &models.join("birefnet-portrait.onnx")).unwrap();
         let mut lama = Lama::open(&runtime, &models.join("lama_fp32.onnx")).unwrap();
 
-        // A black square on a flat grey frame. The hole reaches past the object,
-        // as the caller grows it, so no dark rim is left to copy from.
+        // A black square on a flat grey frame. The hole reaches 8 px past the
+        // object (`erase` grows an area by only 2 px), so no dark rim is left to
+        // copy from.
         let (width, height) = (640u32, 480u32);
         let pixels = (width * height) as usize;
         let inside = |i: usize, grow: usize| {

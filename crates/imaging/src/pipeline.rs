@@ -60,7 +60,7 @@ pub fn run(
     if width == 0 || height == 0 {
         return Err(EditError::Size);
     }
-    let image = erase(&image, &recipe.erase, inpainter)?;
+    let image = erase(image, &recipe.erase, inpainter)?;
     if recipe.mode == Mode::Whole {
         return Ok(Output {
             image: fit_whole(&sharpen(&image), size),

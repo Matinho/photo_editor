@@ -120,6 +120,20 @@ fn refuses_to_overwrite_output_or_mask() {
 }
 
 #[test]
+fn a_missing_output_folder_fails_before_the_models() {
+    let dir = TempDir::new().unwrap();
+    photo(dir.path(), "a.png");
+
+    // no models are set, so reaching them would say so instead
+    let stderr = fails(
+        dir.path(),
+        &["a.png", "no/out.jpg"],
+        &["out.jpg", "folder does not exist"],
+    );
+    assert!(!stderr.contains("PHOTO_EDITOR_MODELS"), "{stderr}");
+}
+
+#[test]
 fn flags_override_the_recipe() {
     let dir = TempDir::new().unwrap();
     photo(dir.path(), "a.png");

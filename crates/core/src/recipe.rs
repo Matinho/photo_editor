@@ -73,7 +73,7 @@ pub enum RecipeError {
     Blur(u32),
     #[error("center {0} is outside the image")]
     Center(u32),
-    #[error("{0:?} is empty or outside the image")]
+    #[error("box {},{},{},{} is empty or outside the image", .0.x0, .0.y0, .0.x1, .0.y1)]
     Box(Rect),
     #[error("an area needs at least 3 points")]
     TooFewPoints,
@@ -140,6 +140,20 @@ mod tests {
         .unwrap();
         assert_eq!(r.mode, Mode::Whole);
         assert_eq!(r.validate(100, 80), Ok(()));
+    }
+
+    #[test]
+    fn a_bad_box_is_shown_as_the_person_flag_takes_it() {
+        let bad = Rect {
+            x0: 5,
+            y0: 0,
+            x1: 101,
+            y1: 80,
+        };
+        assert_eq!(
+            RecipeError::Box(bad).to_string(),
+            "box 5,0,101,80 is empty or outside the image"
+        );
     }
 
     #[test]

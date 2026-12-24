@@ -81,6 +81,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let mask_path = mask_path(&args.output)?;
     // Only to fail before the slow work; `write_new` is what never overwrites.
+    refuse_missing_folder(&args.output)?;
     refuse_existing(&args.output)?;
     if recipe.mode != Mode::Whole {
         refuse_existing(&mask_path)?;
@@ -258,6 +259,16 @@ fn refuse_existing(path: &Path) -> Result<(), String> {
     match path.symlink_metadata() {
         Ok(_) => Err(format!("{}: already exists", path.display())),
         Err(_) => Ok(()),
+    }
+}
+
+fn refuse_missing_folder(output: &Path) -> Result<(), String> {
+    // A bare file name has an empty parent: the current folder.
+    match output.parent() {
+        Some(folder) if !folder.as_os_str().is_empty() && !folder.is_dir() => {
+            Err(format!("{}: its folder does not exist", output.display()))
+        }
+        _ => Ok(()),
     }
 }
 

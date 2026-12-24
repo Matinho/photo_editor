@@ -8,11 +8,10 @@ use crate::{composite, max_filter, polygons_mask};
 
 /// Fills what each polygon covers; pixels away from them are left as they were.
 pub fn erase(
-    image: &RgbImage,
+    mut image: RgbImage,
     areas: &[Polygon],
     inpainter: &mut dyn Inpainter,
 ) -> Result<RgbImage, PortError> {
-    let mut result = image.clone();
     for area in areas {
         let hole = polygons_mask(image.dimensions(), std::slice::from_ref(area));
         let Some(marked) = bounds_above(&hole, 0) else {
@@ -27,7 +26,7 @@ pub fn erase(
         };
         let x = start(marked.x0, marked.x1, width, image.width());
         let y = start(marked.y0, marked.y1, height, image.height());
-        let piece = imageops::crop_imm(&result, x, y, width, height).to_image();
+        let piece = imageops::crop_imm(&image, x, y, width, height).to_image();
         // grow before filling so no rim of the object is left
         let grown = max_filter(
             &imageops::crop_imm(&hole, x, y, width, height).to_image(),
@@ -39,9 +38,9 @@ pub fn erase(
         }
         let filled = RgbImage::from_raw(width, height, data).expect("length checked");
         let blended = composite(&filled, &piece, &grown);
-        imageops::replace(&mut result, &blended, x.into(), y.into());
+        imageops::replace(&mut image, &blended, x.into(), y.into());
     }
-    Ok(result)
+    Ok(image)
 }
 
 #[cfg(test)]
@@ -71,7 +70,7 @@ mod tests {
     fn erase_changes_only_the_grown_area() {
         let image = RgbImage::from_pixel(400, 300, Rgb([1, 2, 3]));
         let mut model = Red::default();
-        let result = erase(&image, &[square(10, 10, 60, 50)], &mut model).unwrap();
+        let result = erase(image, &[square(10, 10, 60, 50)], &mut model).unwrap();
         for (x, y, pixel) in result.enumerate_pixels() {
             let grown = (8..=62).contains(&x) && (8..=52).contains(&y);
             let expected = if grown { [255, 0, 0] } else { [1, 2, 3] };
@@ -86,7 +85,7 @@ mod tests {
         let image = RgbImage::new(100, 40);
         let mut model = Red::default();
         let areas = [square(0, 0, 49, 9), square(90, 30, 99, 39)];
-        erase(&image, &areas, &mut model).unwrap();
+        erase(image, &areas, &mut model).unwrap();
         assert_eq!(model.seen, [(75, 40, 3000), (15, 15, 225)]);
     }
 
@@ -94,7 +93,7 @@ mod tests {
     fn an_area_off_the_image_asks_nothing() {
         let image = RgbImage::new(20, 20);
         let mut model = Red::default();
-        let result = erase(&image, &[square(20, 0, 20, 5)], &mut model).unwrap();
+        let result = erase(image.clone(), &[square(20, 0, 20, 5)], &mut model).unwrap();
         assert_eq!(result, image);
         assert!(model.seen.is_empty());
     }
@@ -108,6 +107,6 @@ mod tests {
             }
         }
         let image = RgbImage::new(20, 20);
-        assert!(erase(&image, &[square(1, 1, 5, 5)], &mut Short).is_err());
+        assert!(erase(image, &[square(1, 1, 5, 5)], &mut Short).is_err());
     }
 }

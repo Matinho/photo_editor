@@ -48,7 +48,7 @@ photo-editor edit ENTRADA SALIDA [--recipe r.json] [--size 10x15] [--mode normal
   [--light] [--haze] [--glare] [--detail] [--models CARPETA] [--runtime BIBLIOTECA]
 ```
 
-`POLY` es `x,y,x,y,x,y[,...]`, en píxeles de la foto original. `--blur` va de 0 a 50 (por defecto 14).
+`POLY` es `x,y,x,y,x,y[,...]`. `--blur` va de 0 a 50 (por defecto 14). Todas las coordenadas van en píxeles de la foto tal como se ve, ya aplicada la rotación EXIF. Al marcar un objeto para borrar, deja algo de margen a su alrededor.
 
 - `--mode normal` (por defecto): recorta, desenfoca el fondo y sale a 300 ppp. `natural`: fondo suavizado sin tocar a las personas, sin reescalar. `whole`: la foto entera, sin recorte; no necesita modelos (salvo con `--erase`).
 - `--person` marca a cada persona; `--background` quita de las personas lo que no lo es; `--erase` borra objetos; `--front` y `--calm` solo actúan en `natural`; `--center` mueve el recorte. `--light`, `--haze`, `--glare` y `--detail` solo actúan en `normal`.
@@ -64,7 +64,7 @@ La salida es JPEG (calidad 95, 4:4:4) o PNG según la extensión, con su resoluc
 
 ### Modelos
 
-Hacen falta [ONNX Runtime](https://github.com/microsoft/onnxruntime/releases) y una carpeta con `birefnet-portrait.onnx` (recorte de personas) y `lama_fp32.onnx` (borrado de objetos); no vienen en el repositorio. Se indican con `--models` y `--runtime`, o con las variables `PHOTO_EDITOR_MODELS` y `ORT_DYLIB_PATH`. `--runtime` es la ruta a un archivo (`onnxruntime.dll`, `libonnxruntime.so`), no un nombre a buscar en el sistema.
+Hacen falta [ONNX Runtime](https://github.com/microsoft/onnxruntime/releases) 1.17 o posterior y una carpeta con `birefnet-portrait.onnx` (recorte de personas) y `lama_fp32.onnx` (borrado de objetos); no vienen en el repositorio. Se indican con `--models` y `--runtime`, o con las variables `PHOTO_EDITOR_MODELS` y `ORT_DYLIB_PATH`. `--runtime` es la ruta a un archivo (`onnxruntime.dll`, `libonnxruntime.so`), no un nombre a buscar en el sistema.
 
 ## Imprimir
 
