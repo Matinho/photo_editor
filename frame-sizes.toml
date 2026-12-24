@@ -1,0 +1,5 @@
+# Frame sizes in centimetres.
+[sizes]
+"10x15" = [10, 15]
+"13x18" = [13, 18]
+"15x20" = [15, 20]
