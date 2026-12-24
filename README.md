@@ -1,2 +1,5 @@
 # photo_editor
-Photo editor for picture frames: Rust backend, React and Tailwind frontend
+
+Editor de fotos para portarretratos: recorte, mejoras y hoja de impresion.
+
+Estado: en diseno. Ver `docs/superpowers/specs/`.
