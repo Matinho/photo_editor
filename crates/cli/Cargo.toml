@@ -13,9 +13,9 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 photo_editor_core = { version = "0.1.0", path = "../core" }
 photo_editor_imaging = { version = "0.1.0", path = "../imaging" }
 photo_editor_models = { version = "0.1.0", path = "../models" }
-png = "0.18.1"
 serde_json = "1"
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
+png = "0.18.1"
 tempfile = "3.27.0"

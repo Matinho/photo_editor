@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use ort::{
     environment::Environment,
+    ep::CPU,
     session::{Session, SessionInputValue},
     value::TensorRef,
 };
@@ -40,7 +41,12 @@ impl Runtime {
     pub(crate) fn open(&self, model: &Path) -> Result<Session, ModelError> {
         require_file(model)?;
         let failed = || ModelError::Load(model.to_owned());
+        // without these, ONNX keeps every working buffer: several GB while idle
         Session::builder(&self.environment)
+            .map_err(|_| failed())?
+            .with_memory_pattern(false)
+            .map_err(|_| failed())?
+            .with_execution_providers([CPU::default().with_arena_allocator(false).build()])
             .map_err(|_| failed())?
             .commit_from_file(model)
             .map_err(|_| failed())

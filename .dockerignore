@@ -1,0 +1,9 @@
+.git
+.superpowers
+.env*
+target
+models
+data
+web/node_modules
+web/dist
+web/coverage

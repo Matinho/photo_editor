@@ -62,17 +62,28 @@ pub(crate) const MAX_PIXELS: u64 = 210_000_000;
 pub fn load_rgb(path: &Path) -> Result<(RgbImage, Option<Vec<u8>>), ImageError> {
     fs::read(path)
         .map_err(image::ImageError::IoError)
-        .and_then(|bytes| read_pixels(&bytes, MAX_PIXELS))
-        .map(|decoded| {
-            let (width, height) = (decoded.pixels.width(), decoded.pixels.height());
-            let data = flatten_on_white(decoded.pixels);
-            let image = RgbImage::from_raw(width, height, data).expect("three bytes a pixel");
-            (image, decoded.icc)
-        })
+        .and_then(|bytes| decode_rgb(&bytes))
         .map_err(|source| ImageError {
             path: path.to_path_buf(),
             source,
         })
+}
+
+/// Same as `load_rgb`, for bytes that are not on disk.
+pub fn decode_rgb(bytes: &[u8]) -> Result<(RgbImage, Option<Vec<u8>>), image::ImageError> {
+    // the decoder accepts half a JPEG and fills the rest with grey
+    if bytes.starts_with(&[0xFF, 0xD8]) && !jpeg_is_complete(bytes) {
+        return Err(image::ImageError::IoError(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            "the file is cut off",
+        )));
+    }
+    read_pixels(bytes, MAX_PIXELS).map(|decoded| {
+        let (width, height) = (decoded.pixels.width(), decoded.pixels.height());
+        let data = flatten_on_white(decoded.pixels);
+        let image = RgbImage::from_raw(width, height, data).expect("three bytes a pixel");
+        (image, decoded.icc)
+    })
 }
 
 pub fn load(path: &Path) -> Result<Source, ImageError> {
@@ -83,6 +94,30 @@ pub fn load(path: &Path) -> Result<Source, ImageError> {
             path: path.to_path_buf(),
             source,
         })
+}
+
+/// Walks the segments up to the end-of-image marker; what follows it is ignored.
+fn jpeg_is_complete(bytes: &[u8]) -> bool {
+    let mut at = 2;
+    let mut in_scan = false;
+    while let Some(&[first, marker]) = bytes.get(at..at + 2) {
+        match (first, marker) {
+            // compressed data: 0xFF is only a marker when followed by a real code
+            (0xFF, 0x00 | 0xD0..=0xD7) if in_scan => at += 2,
+            (0xFF, 0xD9) => return true,
+            (0xFF, 0xFF) => at += 1,
+            (0xFF, 0x01 | 0xD0..=0xD8) => at += 2,
+            (0xFF, _) => {
+                let Some(&[high, low]) = bytes.get(at + 2..at + 4) else {
+                    return false;
+                };
+                in_scan = marker == 0xDA;
+                at += 2 + usize::from(u16::from_be_bytes([high, low]));
+            }
+            _ => at += 1,
+        }
+    }
+    false
 }
 
 struct Decoded {

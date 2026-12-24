@@ -2,10 +2,12 @@
 
 mod birefnet;
 mod lama;
+mod lazy;
 mod runtime;
 
 pub use birefnet::BirefNet;
 pub use lama::Lama;
+pub use lazy::{lazy_models, LazyInpainter, LazySegmenter};
 pub use runtime::{ModelError, Runtime};
 
 #[cfg(test)]

@@ -8,6 +8,7 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 miniz_oxide = "0.9.1"
 pdf-writer = "0.16.0"
 photo_editor_core = { version = "0.1.0", path = "../core" }
+png = "0.18.1"
 thiserror = "2"
 unicode-normalization = "0.1.26"
 zune-jpeg = "0.5"

@@ -11,3 +11,8 @@ target/
 node_modules/
 dist/
 !crates/imaging/tests/fixtures/*.png
+coverage/
+data/
+models/
+test-results/
+playwright-report/
