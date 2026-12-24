@@ -67,7 +67,7 @@ fn fill_row(mask: &mut GrayImage, y: u32, bottom: i32, edges: &[(Point, Point)])
         }
     }
     crossings.sort_by(f64::total_cmp);
-    for pair in crossings.chunks_exact(2) {
+    for pair in crossings.as_chunks::<2>().0 {
         span(mask, y, pair[0], pair[1]);
     }
 }
