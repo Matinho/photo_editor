@@ -28,7 +28,9 @@ impl Runtime {
     pub fn load(path: &Path) -> Result<Self, ModelError> {
         require_file(path)?;
         let failed = || ModelError::Runtime(path.to_owned());
-        let environment = ort::init_from(path)
+        // A bare name would be searched in the system, finding another library.
+        let absolute = std::path::absolute(path).map_err(|_| failed())?;
+        let environment = ort::init_from(absolute)
             .map_err(|_| failed())?
             .build()
             .map_err(|_| failed())?;

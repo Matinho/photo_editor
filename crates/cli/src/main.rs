@@ -1,3 +1,4 @@
+mod edit;
 mod sheet;
 
 use std::process::ExitCode;
@@ -15,11 +16,16 @@ struct Cli {
 enum Command {
     /// Lay out finished photos on letter sheets, as a PDF
     Sheet(sheet::Args),
+    /// Edit one photo for a picture frame
+    Edit(Box<edit::Args>),
 }
 
 fn main() -> ExitCode {
-    let Command::Sheet(args) = Cli::parse().command;
-    match sheet::run(&args) {
+    let result = match Cli::parse().command {
+        Command::Sheet(args) => sheet::run(&args),
+        Command::Edit(args) => edit::run(&args),
+    };
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("error: {message}");

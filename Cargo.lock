@@ -439,6 +439,9 @@ dependencies = [
  "image",
  "photo_editor_core",
  "photo_editor_imaging",
+ "photo_editor_models",
+ "png",
+ "serde_json",
  "tempfile",
 ]
 
