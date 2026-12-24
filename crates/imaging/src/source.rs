@@ -8,6 +8,7 @@ use photo_editor_core::FrameSize;
 use thiserror::Error;
 use zune_jpeg::zune_core::bytestream::ZCursor;
 use zune_jpeg::zune_core::colorspace::ColorSpace;
+use zune_jpeg::zune_core::options::DecoderOptions;
 use zune_jpeg::JpegDecoder;
 
 #[derive(Debug, Error)]
@@ -67,6 +68,8 @@ fn decode(bytes: Vec<u8>) -> Result<Source, image::ImageError> {
     let mut decoder = reader.into_decoder()?;
     let orientation = decoder.orientation()?;
     // `image` reports CMYK JPEGs as RGB, so ask the JPEG headers instead.
+    // shortcut: CMYK JPEGs are converted without their profile, so colours are
+    // approximate; use a colour management step if print accuracy demands it.
     let is_rgb = if is_jpeg {
         is_rgb_jpeg(&bytes)
     } else {
@@ -95,7 +98,11 @@ fn decode(bytes: Vec<u8>) -> Result<Source, image::ImageError> {
 
 /// Three-component colour (stored as YCbCr or RGB), as opposed to grey or CMYK.
 fn is_rgb_jpeg(bytes: &[u8]) -> bool {
-    let mut decoder = JpegDecoder::new(ZCursor::new(bytes));
+    // Same limits as `image`; zune's default stops at 16384 px per side.
+    let options = DecoderOptions::default()
+        .set_max_width(usize::MAX)
+        .set_max_height(usize::MAX);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
     decoder.decode_headers().is_ok()
         && matches!(
             decoder.input_colorspace(),
@@ -244,6 +251,16 @@ mod tests {
         assert!(matches!(&source.data, PixelData::Jpeg(data) if *data == bytes));
         assert_eq!(source.icc.as_deref(), Some(RGB_PROFILE));
         assert!(!source.is_landscape());
+    }
+
+    #[test]
+    fn jpeg_wider_than_16384_px_keeps_bytes_and_profile() {
+        let bytes = jpeg(16385, 8, ExtendedColorType::Rgb8, None);
+
+        let source = load_bytes("a.jpg", &bytes).unwrap();
+
+        assert!(matches!(source.data, PixelData::Jpeg(_)));
+        assert!(source.icc.is_some());
     }
 
     #[test]
