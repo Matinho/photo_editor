@@ -5,6 +5,8 @@ edition = "2021"
 
 [dependencies]
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+miniz_oxide = "0.9.1"
+pdf-writer = "0.16.0"
 photo_editor_core = { version = "0.1.0", path = "../core" }
 thiserror = "2"
 zune-jpeg = "0.5"
