@@ -1,0 +1,12 @@
+# Photos and models never go into the repo
+*.jpg
+*.jpeg
+*.png
+*.heic
+*.pdf
+*.onnx
+*.log
+.env*
+target/
+node_modules/
+dist/
