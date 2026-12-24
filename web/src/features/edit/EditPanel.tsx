@@ -1,75 +1,73 @@
 import { useState } from "react";
-import { defaultRecipe, imageUrl, type Photo, type Recipe } from "../../api";
+import { defaultRecipe, type Photo, type Recipe } from "../../api";
 import { button, card, failure, warning } from "../../ui";
+import { DropZone, UploadPanel, type useUpload } from "../upload/UploadPanel";
+import { Preview, type View } from "./Preview";
 import { SaveForm } from "./SaveForm";
 import { type Draft, Settings } from "./Settings";
+import { Steps } from "./Steps";
 import { useEdit } from "./useEdit";
 
 interface Props {
-  photo: Photo;
+  photo: Photo | null;
+  upload: ReturnType<typeof useUpload>;
   sizes: string[];
   onSaved: () => void;
 }
 
 const toRecipe = (draft: Draft): Recipe => ({
+  ...defaultRecipe,
   ...draft,
   blur: Number(draft.blur),
-  center: draft.center === "" ? null : Number(draft.center),
 });
 
-export function EditPanel({ photo, sizes, onSaved }: Props) {
-  const [draft, setDraft] = useState<Draft>({
-    ...defaultRecipe,
-    blur: String(defaultRecipe.blur),
-    center: "",
-  });
-  const [showMask, setShowMask] = useState(false);
-  const { result, busy, error, process } = useEdit(photo.id);
+const { center: _, ...initial } = defaultRecipe;
+
+export function EditPanel({ photo, upload, sizes, onSaved }: Props) {
+  const [draft, setDraft] = useState<Draft>({ ...initial, blur: String(initial.blur) });
+  const [view, setView] = useState<View>("resultado");
+  const { result, busy, error, process } = useEdit(photo?.id ?? null);
+
+  const run = () => {
+    setView("resultado");
+    void process(toRecipe(draft));
+  };
 
   return (
-    <section className={card}>
-      <h2 className="text-lg font-semibold">2. Ajustar y procesar</h2>
-      <Settings draft={draft} sizes={sizes} width={photo.width} onChange={setDraft} />
-      <button className={button} disabled={busy} onClick={() => process(toRecipe(draft))}>
-        {busy ? "Procesando..." : "Procesar"}
-      </button>
-      {error && (
-        <p role="alert" className={failure}>
-          {error}
-        </p>
-      )}
-      {result?.cutsPeople && (
-        <p role="alert" className={warning}>
-          El recorte corta parte de las personas: mueve el centro o usa el modo Entero.
-        </p>
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
-        <figure>
-          <figcaption>Original</figcaption>
-          <img className="max-h-[70vh] max-w-full" src={imageUrl(photo.id)} alt="Original" />
-        </figure>
-        {result && (
-          <figure>
-            <figcaption>Resultado</figcaption>
-            {showMask && result.mask ? (
-              <img className="max-h-[70vh] max-w-full" src={imageUrl(result.mask)} alt="Recorte de personas" />
-            ) : (
-              <img className="max-h-[70vh] max-w-full" src={imageUrl(result.result)} alt="Resultado" />
+    <div className="space-y-4">
+      <Steps current={!photo ? 1 : busy ? 3 : result ? 4 : 2} />
+      <div className="grid items-start gap-4 md:grid-cols-[18rem_1fr]">
+        <div className={card}>
+          <UploadPanel upload={upload} />
+          {photo && (
+            <>
+              <Settings draft={draft} sizes={sizes} onChange={setDraft} />
+              <button className={`${button} w-full`} disabled={busy} onClick={run}>
+                {busy ? "Procesando..." : "Procesar"}
+              </button>
+              {busy && <p className="text-sm">Puede tardar un minuto.</p>}
+            </>
+          )}
+        </div>
+        {!photo ? (
+          <DropZone upload={upload} />
+        ) : (
+          <section className={card}>
+            {error && (
+              <p role="alert" className={failure}>
+                {error}
+              </p>
             )}
-          </figure>
+            {result?.cutsPeople && (
+              <p role="alert" className={warning}>
+                El recorte corta parte de las personas: marca otro centro o usa el modo Sin recortar.
+              </p>
+            )}
+            <Preview view={view} photo={photo} result={result} onView={setView} />
+            {result && <SaveForm key={result.result} result={result.result} onSaved={onSaved} />}
+          </section>
         )}
       </div>
-      {result && (
-        <>
-          {result.mask && (
-            <label className="flex items-center gap-1">
-              <input type="checkbox" checked={showMask} onChange={(e) => setShowMask(e.target.checked)} />
-              Ver recorte de personas
-            </label>
-          )}
-          <SaveForm key={result.result} result={result.result} onSaved={onSaved} />
-        </>
-      )}
-    </section>
+    </div>
   );
 }

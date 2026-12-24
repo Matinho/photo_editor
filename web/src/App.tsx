@@ -4,7 +4,7 @@ import { EditPanel } from "./features/edit/EditPanel";
 import { GalleryPage } from "./features/gallery/GalleryPage";
 import { HelpPage } from "./features/help/HelpPage";
 import { SheetPanel } from "./features/sheet/SheetPanel";
-import { UploadPanel } from "./features/upload/UploadPanel";
+import { useUpload } from "./features/upload/UploadPanel";
 import { Footer } from "./layout/Footer";
 import { NavBar } from "./layout/NavBar";
 import { useSection } from "./layout/useSection";
@@ -15,6 +15,7 @@ export function App() {
   const [saved, setSaved] = useState<string[]>([]);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [error, setError] = useState("");
+  const upload = useUpload(setPhoto);
 
   const reload = useCallback(() => {
     listSaved()
@@ -41,9 +42,9 @@ export function App() {
           </p>
         )}
         {/* hidden, not removed: the photo and its settings survive a visit elsewhere */}
-        <div hidden={section !== "editar"} className="space-y-4">
-          <UploadPanel onPhoto={setPhoto} />
-          {photo && <EditPanel key={photo.id} photo={photo} sizes={sizes} onSaved={reload} />}
+        <div hidden={section !== "editar"}>
+          {/* keyed: a new photo starts with its own settings and result */}
+          <EditPanel key={photo?.id ?? ""} photo={photo} upload={upload} sizes={sizes} onSaved={reload} />
         </div>
         <div hidden={section !== "fotos"}>
           <GalleryPage names={saved} />

@@ -27,11 +27,10 @@ test("uploads a photo, edits it with the chosen settings and saves it", async ()
 
   await user.upload(screen.getByLabelText("Foto"), new File(["x"], "a.jpg", { type: "image/jpeg" }));
   await user.selectOptions(await screen.findByLabelText("Tamaño"), "13x18");
+  await user.click(screen.getByLabelText("Luz"));
   await user.selectOptions(screen.getByLabelText("Modo"), "natural");
   await user.clear(screen.getByLabelText("Desenfoque"));
   await user.type(screen.getByLabelText("Desenfoque"), "4");
-  await user.click(screen.getByLabelText("Luz"));
-  await user.type(screen.getByLabelText("Centro horizontal (px)"), "150");
   await user.click(screen.getByRole("button", { name: "Procesar" }));
 
   expect(await screen.findByAltText("Resultado")).toHaveAttribute("src", "/api/images/r1");
@@ -45,12 +44,12 @@ test("uploads a photo, edits it with the chosen settings and saves it", async ()
       haze: false,
       glare: false,
       detail: false,
-      center: 150,
+      center: null,
     },
   });
   expect(screen.getByRole("alert")).toHaveTextContent("corta parte de las personas");
 
-  await user.click(screen.getByLabelText("Ver recorte de personas"));
+  await user.click(screen.getByRole("button", { name: "Recorte" }));
   expect(screen.getByAltText("Recorte de personas")).toHaveAttribute("src", "/api/images/m1");
 
   await user.type(screen.getByLabelText("Nombre"), "Regalo");

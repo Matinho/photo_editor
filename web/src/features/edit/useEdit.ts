@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { errorText, type Finished, type Recipe, startEdit, waitForJob } from "../../api";
 
-type Done = Extract<Finished, { state: "done" }>;
+export type Done = Extract<Finished, { state: "done" }>;
 
-export function useEdit(photo: string) {
+export function useEdit(photo: string | null) {
   const [result, setResult] = useState<Done | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const process = async (recipe: Recipe) => {
+    if (!photo) return;
     setBusy(true);
     setError("");
     setResult(null);

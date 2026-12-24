@@ -5,15 +5,21 @@ import { button, failure, field } from "../../ui";
 export function SaveForm({ result, onSaved }: { result: string; onSaved: () => void }) {
   const [name, setName] = useState("");
   const [message, setMessage] = useState({ text: "", failed: false });
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState("");
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    setSaving(true);
     try {
       await savePhoto(result, name);
       setMessage({ text: "Guardada en Listas", failed: false });
+      setSaved(name);
       onSaved();
     } catch (problem) {
       setMessage({ text: errorText(problem), failed: true });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -23,7 +29,8 @@ export function SaveForm({ result, onSaved }: { result: string; onSaved: () => v
         Nombre
         <input className={field} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <button className={button} disabled={!name.trim()}>
+      {/* off once saved: a second press would answer that the name is taken */}
+      <button className={button} disabled={saving || !name.trim() || name === saved}>
         Guardar
       </button>
       {message.text && (

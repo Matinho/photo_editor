@@ -1,17 +1,12 @@
 import type { ReactNode } from "react";
 import { card } from "../../ui";
+import { modes } from "../edit/modes";
 
 const steps = [
   "Sube una foto JPG o PNG: con el botón o arrastrándola a la pantalla.",
   "Elige el portarretratos, el modo y los ajustes. Si hace falta, marca zonas sobre la foto.",
   "Toca Procesar y compara el resultado con el original.",
   "Ponle un nombre, toca Guardar y en Imprimir arma la hoja PDF.",
-];
-
-const modes = [
-  ["Desenfocado", "Recorta a la medida, desenfoca el fondo y deja la foto lista a 300 ppp."],
-  ["Natural", "Suaviza el fondo sin tocar a las personas y sin cambiar el tamaño de la foto."],
-  ["Sin recortar", "Usa la foto entera."],
 ];
 
 const marks = [
@@ -63,7 +58,7 @@ export function HelpPage() {
         </ol>
       </Part>
       <Part title="Modos">
-        <Terms items={modes} />
+        <Terms items={Object.values(modes).map(({ label, help }) => [label, help])} />
       </Part>
       <Part title="Marcas sobre la foto">
         <Terms items={marks} />
