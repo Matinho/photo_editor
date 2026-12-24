@@ -1,0 +1,10 @@
+[package]
+name = "photo_editor_models"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+image = { version = "0.25.10", default-features = false }
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "std"] }
+photo_editor_core = { version = "0.1.0", path = "../core" }
+thiserror = "2"
