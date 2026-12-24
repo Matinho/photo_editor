@@ -25,7 +25,13 @@ impl DiskStore {
         fs::create_dir_all(&work)?;
         fs::create_dir_all(&saved)?;
         for entry in fs::read_dir(&work)? {
-            fs::remove_file(entry?.path())?;
+            let entry = entry?;
+            // the data folder may be the user's own: touch only what `add` makes
+            if entry.file_type()?.is_file() && entry.file_name().to_str().is_some_and(is_work_file)
+            {
+                // Best effort: a locked leftover must not keep the app from starting.
+                let _ = fs::remove_file(entry.path());
+            }
         }
         Ok(Self {
             work,
@@ -104,6 +110,15 @@ impl PhotoStore for DiskStore {
         check(name)?;
         self.found(name).ok_or(StoreError::NotFound)
     }
+}
+
+/// `<hex>-<hex>.jpg|png`
+fn is_work_file(name: &str) -> bool {
+    let hex = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_hexdigit());
+    name.rsplit_once('.').is_some_and(|(id, extension)| {
+        matches!(extension, "jpg" | "png")
+            && id.split_once('-').is_some_and(|(a, b)| hex(a) && hex(b))
+    })
 }
 
 /// A plain file name, also valid on the Windows folder the volume may come from.

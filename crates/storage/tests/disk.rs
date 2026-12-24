@@ -84,3 +84,23 @@ fn opening_again_drops_working_files_and_keeps_saved_ones() {
     assert!(matches!(again.path(&id), Err(StoreError::NotFound)));
     assert_eq!(again.saved().unwrap(), ["keep"]);
 }
+
+#[test]
+fn opening_leaves_alone_what_the_store_did_not_make() {
+    let (dir, store) = store();
+    let id = store.add(b"x", Kind::Jpeg).unwrap();
+    let work = dir.path().join(".work");
+    let foreign = ["notes.txt", "holiday.jpg", "cafe-1.doc", "abc.png"];
+    for name in foreign {
+        fs::write(work.join(name), "mine").unwrap();
+    }
+    fs::create_dir(work.join("1a-2.png")).unwrap();
+
+    let again = DiskStore::open(dir.path()).unwrap();
+
+    assert!(matches!(again.path(&id), Err(StoreError::NotFound)));
+    for name in foreign {
+        assert!(work.join(name).is_file(), "{name}");
+    }
+    assert!(work.join("1a-2.png").is_dir());
+}

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { App } from "./App";
 import { fakeApi } from "./fake-api";
 
@@ -103,4 +103,61 @@ test("the sheet needs a chosen photo and offers the PDF", async () => {
   expect(calls.find((c) => c.url === "/api/sheets")?.body).toEqual({
     items: [{ name: "Juan", size: "10x15", copies: 2 }],
   });
+});
+
+const png = (name: string) => new File(["x"], name, { type: "image/png" });
+
+test("the previous photo cannot be edited while another one uploads or after it is refused", async () => {
+  const user = userEvent.setup();
+  fakeApi({
+    ...start,
+    "POST /api/photos": [
+      { json: { id: "p1", width: 300, height: 200 } },
+      { status: 400, json: { error: "el archivo no es una foto válida" } },
+    ],
+  });
+  const answer = globalThis.fetch;
+  let release = () => {};
+  let uploads = 0;
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/photos" && ++uploads === 2) await new Promise<void>((done) => (release = done));
+    return answer(url, init);
+  });
+  render(<App />);
+  await user.upload(screen.getByLabelText("Foto"), png("a.png"));
+  await screen.findByRole("button", { name: "Procesar" });
+
+  await user.upload(screen.getByLabelText("Foto"), png("b.png"));
+
+  expect(screen.queryByRole("button", { name: "Procesar" })).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Foto")).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent("Subiendo");
+  release();
+  expect(await screen.findByRole("alert")).toHaveTextContent("no es una foto válida");
+  expect(screen.queryByRole("button", { name: "Procesar" })).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Foto")).toBeEnabled();
+});
+
+test("a PDF made with other copies or size is no longer offered", async () => {
+  const user = userEvent.setup();
+  fakeApi({ ...start, "GET /api/saved": [{ json: ["Juan"] }], "POST /api/sheets": [{ json: {} }] });
+  const revoked: string[] = [];
+  URL.createObjectURL = () => "blob:sheet";
+  URL.revokeObjectURL = (url) => void revoked.push(url);
+  render(<App />);
+  const copies = await screen.findByLabelText("Copias de Juan");
+  const make = screen.getByRole("button", { name: "Crear hoja PDF" });
+  const link = () => screen.queryByRole("link", { name: "Descargar PDF" });
+  await user.type(copies, "1");
+  await user.click(make);
+  expect(await screen.findByRole("link", { name: "Descargar PDF" })).toBeInTheDocument();
+
+  await user.type(copies, "2");
+  expect(link()).not.toBeInTheDocument();
+  expect(revoked).toEqual(["blob:sheet"]);
+
+  await user.click(make);
+  await screen.findByRole("link", { name: "Descargar PDF" });
+  await user.selectOptions(screen.getByLabelText("Tamaño en la hoja"), "13x18");
+  expect(link()).not.toBeInTheDocument();
 });

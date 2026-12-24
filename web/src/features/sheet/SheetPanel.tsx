@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errorText, makeSheet } from "../../api";
 import { button, card, failure, field } from "../../ui";
 
@@ -7,6 +7,10 @@ export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] 
   const [size, setSize] = useState("10x15");
   const [pdf, setPdf] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // frees the previous PDF when it is replaced or dropped
+  useEffect(() => () => void (pdf && URL.revokeObjectURL(pdf)), [pdf]);
 
   const items = names
     .map((name) => ({ name, size, copies: Number(copies[name] ?? 0) }))
@@ -15,10 +19,13 @@ export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] 
   const create = async () => {
     setError("");
     setPdf("");
+    setBusy(true);
     try {
       setPdf(URL.createObjectURL(await makeSheet(items)));
     } catch (problem) {
       setError(errorText(problem));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -28,7 +35,15 @@ export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] 
       {names.length === 0 && <p>Todavía no hay fotos guardadas.</p>}
       <label className="flex items-center gap-2">
         Tamaño en la hoja
-        <select className={field} value={size} onChange={(e) => setSize(e.target.value)}>
+        <select
+          className={field}
+          value={size}
+          disabled={busy}
+          onChange={(e) => {
+            setSize(e.target.value);
+            setPdf("");
+          }}
+        >
           {sizes.map((option) => (
             <option key={option}>{option}</option>
           ))}
@@ -46,14 +61,18 @@ export function SheetPanel({ names, sizes }: { names: string[]; sizes: string[] 
                 aria-label={`Copias de ${name}`}
                 value={copies[name] ?? ""}
                 placeholder="0"
-                onChange={(e) => setCopies({ ...copies, [name]: e.target.value })}
+                disabled={busy}
+                onChange={(e) => {
+                  setCopies({ ...copies, [name]: e.target.value });
+                  setPdf("");
+                }}
               />
               {name}
             </label>
           </li>
         ))}
       </ul>
-      <button className={button} disabled={items.length === 0} onClick={create}>
+      <button className={button} disabled={busy || items.length === 0} onClick={create}>
         Crear hoja PDF
       </button>
       {pdf && (

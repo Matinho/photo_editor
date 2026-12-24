@@ -32,7 +32,7 @@ export function App() {
           {error}
         </p>
       )}
-      <UploadPanel onUploaded={setPhoto} />
+      <UploadPanel onPhoto={setPhoto} />
       {photo && <EditPanel key={photo.id} photo={photo} sizes={sizes} onSaved={reload} />}
       <SheetPanel names={saved} sizes={sizes} />
     </main>
