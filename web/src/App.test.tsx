@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { fakeApi } from "./fake-api";
 
@@ -8,6 +8,10 @@ const start = {
   "GET /api/sizes": [{ json: ["10x15", "13x18"] }],
   "GET /api/saved": [{ json: [] }],
 };
+
+beforeEach(() => {
+  location.hash = "";
+});
 
 test("uploads a photo, edits it with the chosen settings and saves it", async () => {
   const user = userEvent.setup();
@@ -92,6 +96,7 @@ test("the sheet needs a chosen photo and offers the PDF", async () => {
     "POST /api/sheets": [{ json: {} }],
   });
   URL.createObjectURL = () => "blob:sheet";
+  location.hash = "#imprimir";
   render(<App />);
 
   const make = screen.getByRole("button", { name: "Crear hoja PDF" });
@@ -144,6 +149,7 @@ test("a PDF made with other copies or size is no longer offered", async () => {
   const revoked: string[] = [];
   URL.createObjectURL = () => "blob:sheet";
   URL.revokeObjectURL = (url) => void revoked.push(url);
+  location.hash = "#imprimir";
   render(<App />);
   const copies = await screen.findByLabelText("Copias de Juan");
   const make = screen.getByRole("button", { name: "Crear hoja PDF" });

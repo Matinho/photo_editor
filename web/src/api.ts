@@ -45,13 +45,19 @@ export const imageUrl = (id: string): string => `/api/images/${id}`;
 
 export const savedUrl = (name: string): string => `/api/saved/${encodeURIComponent(name)}`;
 
+/** Refusals that the server answers without a message of its own. */
+const plain: Record<number, string> = {
+  413: "La foto pesa más de 60 MB",
+  422: "La aplicación no entendió el pedido",
+};
+
 async function request(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init).catch(() => {
     throw new Error("La aplicación está apagada. Arráncala y recarga la página.");
   });
   if (response.ok) return response;
   const body = (await response.json().catch(() => ({}))) as { error?: string };
-  throw new Error(body.error ?? `No se pudo completar (${response.status})`);
+  throw new Error(body.error ?? plain[response.status] ?? `No se pudo completar (${response.status})`);
 }
 
 const json = async <T>(url: string, init?: RequestInit): Promise<T> =>

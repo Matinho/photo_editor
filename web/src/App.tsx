@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorText, listSaved, listSizes, type Photo } from "./api";
 import { EditPanel } from "./features/edit/EditPanel";
+import { HelpPage } from "./features/help/HelpPage";
 import { SheetPanel } from "./features/sheet/SheetPanel";
 import { UploadPanel } from "./features/upload/UploadPanel";
+import { Footer } from "./layout/Footer";
+import { NavBar } from "./layout/NavBar";
+import { useSection } from "./layout/useSection";
 import { failure } from "./ui";
 
 export function App() {
@@ -24,17 +28,30 @@ export function App() {
     reload();
   }, [reload]);
 
+  const section = useSection();
+
   return (
-    <main className="mx-auto max-w-5xl space-y-4 p-4 text-stone-900">
-      <h1 className="text-2xl font-bold">photo_editor</h1>
-      {error && (
-        <p role="alert" className={failure}>
-          {error}
-        </p>
-      )}
-      <UploadPanel onPhoto={setPhoto} />
-      {photo && <EditPanel key={photo.id} photo={photo} sizes={sizes} onSaved={reload} />}
-      <SheetPanel names={saved} sizes={sizes} />
-    </main>
+    <div className="flex min-h-screen flex-col text-stone-900">
+      <NavBar section={section} saved={saved.length} />
+      <main className="mx-auto w-full max-w-5xl flex-1 p-4">
+        {error && (
+          <p role="alert" className={failure}>
+            {error}
+          </p>
+        )}
+        {/* hidden, not removed: the photo and its settings survive a visit elsewhere */}
+        <div hidden={section !== "editar"} className="space-y-4">
+          <UploadPanel onPhoto={setPhoto} />
+          {photo && <EditPanel key={photo.id} photo={photo} sizes={sizes} onSaved={reload} />}
+        </div>
+        <div hidden={section !== "imprimir"}>
+          <SheetPanel names={saved} sizes={sizes} />
+        </div>
+        <div hidden={section !== "ayuda"}>
+          <HelpPage />
+        </div>
+      </main>
+      <Footer />
+    </div>
   );
 }

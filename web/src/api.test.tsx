@@ -33,3 +33,11 @@ test("the default recipe is the normal mode in 10x15", () => {
 test("a saved photo with any name has its address", () => {
   expect(savedUrl("Día 1 #%")).toBe("/api/saved/D%C3%ADa%201%20%23%25");
 });
+
+test.each([
+  [413, "La foto pesa más de 60 MB"],
+  [422, "La aplicación no entendió el pedido"],
+])("a plain %i is explained", async (status, message) => {
+  vi.stubGlobal("fetch", async () => new Response("plain", { status }));
+  await expect(listSaved()).rejects.toThrow(message);
+});
