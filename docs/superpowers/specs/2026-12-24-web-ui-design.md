@@ -1,6 +1,6 @@
 # photo_editor - rediseño de la pantalla web
 
-Estado: **pendiente de aprobación**. Fecha: 2026-12-24.
+Estado: **aprobado**. Fecha: 2026-12-24.
 
 ## Para qué
 
