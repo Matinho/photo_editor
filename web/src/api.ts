@@ -1,5 +1,15 @@
 export type Mode = "normal" | "natural" | "whole";
 
+/** Pixel coordinates in the original photo. */
+export type Point = readonly [number, number];
+
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 export interface Recipe {
   mode: Mode;
   size: string;
@@ -9,6 +19,11 @@ export interface Recipe {
   glare: boolean;
   detail: boolean;
   center: number | null;
+  people_boxes: Box[];
+  background: Point[][];
+  erase: Point[][];
+  front: Point[][];
+  calm: Point[][];
 }
 
 export const defaultRecipe: Recipe = {
@@ -20,6 +35,11 @@ export const defaultRecipe: Recipe = {
   glare: false,
   detail: false,
   center: null,
+  people_boxes: [],
+  background: [],
+  erase: [],
+  front: [],
+  calm: [],
 };
 
 export interface Photo {

@@ -45,6 +45,11 @@ test("uploads a photo, edits it with the chosen settings and saves it", async ()
       glare: false,
       detail: false,
       center: null,
+      people_boxes: [],
+      background: [],
+      erase: [],
+      front: [],
+      calm: [],
     },
   });
   expect(screen.getByRole("alert")).toHaveTextContent("corta parte de las personas");
