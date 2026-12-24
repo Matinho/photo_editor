@@ -4,7 +4,11 @@ import { expect, test } from "@playwright/test";
 const picture = async (draw: () => Promise<string>) =>
   Buffer.from((await draw()).split(",")[1] ?? "", "base64");
 
-test("upload, edit, save and make a sheet", async ({ page }) => {
+test.setTimeout(180_000);
+
+test("upload, mark, edit, save and make a sheet", async ({ page }) => {
+  // narrow, so that the photo is shown smaller than it is and clicks have to be scaled
+  await page.setViewportSize({ width: 800, height: 900 });
   await page.goto("/");
   const buffer = await picture(() =>
     page.evaluate(() => {
@@ -19,12 +23,37 @@ test("upload, edit, save and make a sheet", async ({ page }) => {
   );
   const name = `e2e ${Date.now()}`;
 
-  await page.getByLabel("Foto").setInputFiles({ name: "a.png", mimeType: "image/png", buffer });
+  await page.getByLabel("Foto", { exact: true }).setInputFiles({ name: "a.png", mimeType: "image/png", buffer });
   await page.getByLabel("Modo").selectOption("whole");
+  await page.getByRole("button", { name: "Borrar objeto" }).click();
+  const layer = page.getByLabel("Zona de marcas");
+  const shown = (await layer.boundingBox())!;
+  expect(shown.width).toBeLessThan(600);
+  for (const [x, y] of [
+    [0.1, 0.1],
+    [0.2, 0.1],
+    [0.2, 0.2],
+  ] as const) {
+    await layer.click({ position: { x: shown.width * x, y: shown.height * y } });
+  }
+  await page.getByRole("button", { name: "Cerrar zona" }).click();
+
+  const request = page.waitForRequest("**/api/edits");
   await page.getByRole("button", { name: "Procesar" }).click();
-  await expect(page.getByAltText("Resultado")).toBeVisible({ timeout: 60_000 });
+  const { recipe } = (await request).postDataJSON() as { recipe: { erase: [number, number][][] } };
+  const [first, , last] = recipe.erase[0]!;
+  expect(Math.abs(first![0] - 60)).toBeLessThanOrEqual(3);
+  expect(Math.abs(last![1] - 80)).toBeLessThanOrEqual(3);
+  await expect(page.getByAltText("Resultado")).toBeVisible({ timeout: 120_000 });
   await page.getByLabel("Nombre").fill(name);
   await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("status")).toHaveText("Guardada en Listas");
+
+  await page.getByRole("link", { name: /^Mis fotos/ }).click();
+  const thumbnail = page.getByRole("img", { name });
+  await expect.poll(() => thumbnail.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+  await page.getByRole("link", { name: "Imprimir" }).click();
   await page.getByLabel(`Copias de ${name}`).fill("1");
   await page.getByRole("button", { name: "Crear hoja PDF" }).click();
 
